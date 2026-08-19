@@ -1,0 +1,8 @@
+{
+  "name": "ReForgeOS App Builder & Tester Console",
+
+  "description": "Autonomous AI app generator with top-rated open-source code integration, AST enhancement pipeline, open-source creator royalty distribution via Stripe Connect, beta tester onboarding, and compliance console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

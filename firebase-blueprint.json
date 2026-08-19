@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "testers": {
+      "title": "Beta Testers",
+      "description": "Registered beta testers with app access lists and Stripe Sandbox status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique tester identifier" },
+        "name": { "type": "string", "description": "Tester full name" },
+        "email": { "type": "string", "description": "Tester contact email" },
+        "app_access_list": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Applications granted to this tester"
+        },
+        "current_subscription_status": {
+          "type": "string",
+          "enum": ["active", "trialing", "past_due", "canceled", "incomplete"],
+          "description": "Current Stripe subscription state"
+        },
+        "stripe_customer_id": { "type": "string", "description": "Stripe sandbox customer ID" },
+        "welcome_email_sent": { "type": "boolean", "description": "Whether onboarding email was delivered" },
+        "joined_date": { "type": "string", "description": "ISO date of onboarding" },
+        "last_active": { "type": "string", "description": "ISO timestamp of last activity" },
+        "notes": { "type": "string", "description": "Admin notes" },
+        "consent_logged": { "type": "boolean", "description": "GDPR/Consent agreement state" },
+        "consent_timestamp": { "type": "string", "description": "Timestamp of consent" },
+        "unsubscribed": { "type": "boolean", "description": "Opt-out status for broadcast notifications" },
+        "magic_token": { "type": "string", "description": "Passwordless magic login token" },
+        "magic_token_expires": { "type": "string", "description": "Magic token expiry timestamp" }
+      },
+      "required": ["id", "name", "email", "app_access_list", "current_subscription_status"]
+    },
+    "feedback": {
+      "title": "Feedback Tickets",
+      "description": "Incoming beta tester bug reports, feature requests, and UX evaluations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique feedback ID" },
+        "tester_id": { "type": "string", "description": "Tester ID who submitted" },
+        "tester_name": { "type": "string", "description": "Tester name" },
+        "tester_email": { "type": "string", "description": "Tester email" },
+        "app_name": { "type": "string", "description": "Target application name" },
+        "category": { "type": "string", "enum": ["Bug", "Feature", "UX", "Performance", "General"] },
+        "rating": { "type": "number", "description": "Star rating 1 to 5" },
+        "message": { "type": "string", "description": "Feedback message description" },
+        "status": { "type": "string", "enum": ["Open", "In Review", "Resolved"] },
+        "created_at": { "type": "string", "description": "ISO timestamp" },
+        "admin_reply": { "type": "string", "description": "Admin reply comment" },
+        "auto_fix_applied": { "type": "boolean", "description": "Whether Gemini auto-fix patch was generated" },
+        "auto_fix_summary": { "type": "string", "description": "Summary of applied automated fix" }
+      },
+      "required": ["id", "app_name", "category", "rating", "message", "status", "created_at"]
+    },
+    "broadcasts": {
+      "title": "Broadcast Dispatches",
+      "description": "Administrative announcements sent to testers assigned to specific applications",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Broadcast identifier" },
+        "target_app": { "type": "string", "description": "Target application or All" },
+        "subject": { "type": "string", "description": "Broadcast subject" },
+        "content": { "type": "string", "description": "Broadcast text body" },
+        "priority": { "type": "string", "enum": ["Normal", "Urgent", "Feature Update", "Sandbox Notice"] },
+        "sent_at": { "type": "string", "description": "ISO timestamp" },
+        "recipients_count": { "type": "number", "description": "Total recipients" },
+        "recipient_emails": { "type": "array", "items": { "type": "string" } },
+        "includes_unsubscribe_footer": { "type": "boolean" }
+      },
+      "required": ["id", "target_app", "subject", "content", "priority", "sent_at"]
+    },
+    "workflows": {
+      "title": "Workflow Memory Snapshots",
+      "description": "Full-state snapshots of user prompts, AST codebases, sound designs, and rollback audit logs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique snapshot ID" },
+        "version_tag": { "type": "string", "description": "Semantic version tag e.g. v1.2.0" },
+        "timestamp": { "type": "string", "description": "ISO timestamp" },
+        "milestone_name": { "type": "string", "description": "Milestone title" },
+        "category": { "type": "string" },
+        "prompt": { "type": "string" },
+        "change_summary": { "type": "string" },
+        "stage": { "type": "string" },
+        "consultation_plan": { "type": "object" },
+        "generated_app": { "type": "object" },
+        "synth_preset": { "type": "object" },
+        "pinned": { "type": "boolean" },
+        "sha256_hash": { "type": "string" },
+        "author": { "type": "string" },
+        "sync_status": { "type": "string" },
+        "code_metrics": { "type": "object" }
+      },
+      "required": ["id", "version_tag", "timestamp", "milestone_name", "prompt", "stage"]
+    },
+    "royalties": {
+      "title": "Open Source Maintainer Royalties",
+      "description": "Royalty payout ledger and Stripe Connect distribution accounts for open-source maintainers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "package_name": { "type": "string" },
+        "repo_url": { "type": "string" },
+        "author_name": { "type": "string" },
+        "author_email": { "type": "string" },
+        "github_username": { "type": "string" },
+        "github_claim_verified": { "type": "boolean" },
+        "stripe_account_id": { "type": "string" },
+        "stripe_connect_status": { "type": "string" },
+        "country": { "type": "string" },
+        "tax_form_type": { "type": "string" },
+        "payout_method": { "type": "string" },
+        "weight_pct": { "type": "number" },
+        "license": { "type": "string" },
+        "allocated_balance_usd": { "type": "number" },
+        "lifetime_paid_usd": { "type": "number" },
+        "last_payout_at": { "type": "string" }
+      },
+      "required": ["id", "package_name", "author_name", "weight_pct", "license"]
+    }
+  }
+}

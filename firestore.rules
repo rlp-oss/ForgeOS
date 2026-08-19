@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Beta Testers
+    match /testers/{testerId} {
+      allow read, write: if true;
+    }
+    // Feedback Tickets
+    match /feedback/{feedbackId} {
+      allow read, write: if true;
+    }
+    // Broadcast Dispatches
+    match /broadcasts/{broadcastId} {
+      allow read, write: if true;
+    }
+    // Workflow Memory Snapshots & Rollback Ledger
+    match /workflows/{workflowId} {
+      allow read, write: if true;
+    }
+    // Maintainer Royalties
+    match /royalties/{royaltyId} {
+      allow read, write: if true;
+    }
+    // General match
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
