@@ -31,6 +31,14 @@ import {
   coProduceAppWithBrowserOllama,
 } from "./localOllama";
 
+let lastOllamaNotice: string | null = null;
+export function getLastOllamaNotice(): string | null {
+  return lastOllamaNotice;
+}
+export function clearLastOllamaNotice(): void {
+  lastOllamaNotice = null;
+}
+
 /**
  * Backend API Client using Axios
  * Automatically resolves relative API routes via Vite Express server
@@ -261,12 +269,14 @@ export async function scanLicenseCompliance(packages?: string[]): Promise<Licens
 // ==========================================
 
 export async function consultApp(prompt: string): Promise<AppConsultationPlan> {
+  lastOllamaNotice = null;
   try {
     const localResult = await consultAppWithBrowserOllama(prompt);
     if (localResult?.consultation) {
       return localResult.consultation;
     }
-  } catch (err) {
+  } catch (err: any) {
+    lastOllamaNotice = `PC Ollama consult failed (${err?.message || "unknown error"}); used Cleanroom Architect instead.`;
     console.warn("Browser-direct Ollama consult skipped:", err);
   }
   const res = await api.post<{ success: boolean; consultation: AppConsultationPlan }>(
@@ -292,6 +302,7 @@ export async function buildApp(
   selected_oss: string[],
   target_platform?: string
 ): Promise<GeneratedApp> {
+  lastOllamaNotice = null;
   try {
     const localResult = await buildAppWithBrowserOllama({
       prompt,
@@ -301,7 +312,8 @@ export async function buildApp(
     if (localResult?.app) {
       return localResult.app;
     }
-  } catch (err) {
+  } catch (err: any) {
+    lastOllamaNotice = `PC Ollama build failed (${err?.message || "unknown error"}); used Cleanroom Synthesizer instead.`;
     console.warn("Browser-direct Ollama build skipped:", err);
   }
   const res = await api.post<{ success: boolean; data: GeneratedApp }>("/local-ai/build-app", {

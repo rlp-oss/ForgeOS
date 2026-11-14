@@ -21,11 +21,18 @@ import { SuggestionProblemSolverModal } from "./SuggestionProblemSolverModal";
 import { WorkflowPipelineModal } from "./WorkflowPipelineModal";
 import { SelfHealingRunnerModal } from "./SelfHealingRunnerModal";
 import { GitHubExportModal } from "./GitHubExportModal";
-import { buildApp, consultApp, backupWorkflowSnapshot } from "../../services/api";
+import {
+  buildApp,
+  consultApp,
+  backupWorkflowSnapshot,
+  getLastOllamaNotice,
+} from "../../services/api";
 import {
   probeBrowserOllama,
   saveOllamaModel,
   getSavedOllamaModel,
+  getCustomOllamaUrl,
+  saveCustomOllamaUrl,
   type BrowserOllamaStatus,
 } from "../../services/localOllama";
 import { safeLocalStorage } from "../../utils/storage";
@@ -147,14 +154,17 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   const [isConsulting, setIsConsulting] = useState(false);
   const [isBuilding, setIsBuilding] = useState(false);
   const [builderError, setBuilderError] = useState<string | null>(null);
+  const [ollamaNotice, setOllamaNotice] = useState<string | null>(null);
   const [ollamaStatus, setOllamaStatus] = useState<BrowserOllamaStatus | null>(null);
   const [isProbingOllama, setIsProbingOllama] = useState(false);
   const [selectedOllamaModel, setSelectedOllamaModel] = useState<string>(() => getSavedOllamaModel() || "");
+  const [showOllamaConfig, setShowOllamaConfig] = useState(false);
+  const [customOllamaEndpoint, setCustomOllamaEndpoint] = useState<string>(() => getCustomOllamaUrl());
 
   const checkBrowserOllama = async () => {
     setIsProbingOllama(true);
     try {
-      const status = await probeBrowserOllama(1800);
+      const status = await probeBrowserOllama(2000);
       setOllamaStatus(status);
       if (status.selectedModel) {
         setSelectedOllamaModel(status.selectedModel);
@@ -428,9 +438,11 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     if (!textToUse.trim()) return;
 
     setBuilderError(null);
+    setOllamaNotice(null);
     setIsConsulting(true);
     try {
       const plan = await consultApp(textToUse);
+      setOllamaNotice(getLastOllamaNotice());
       setConsultationPlan(plan);
       setPrompt(textToUse);
       setStage("consultation");
@@ -455,9 +467,11 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     if (!textToUse.trim()) return;
 
     setBuilderError(null);
+    setOllamaNotice(null);
     setIsBuilding(true);
     try {
       const generated = await buildApp(textToUse.trim(), ["react@19", "lucide-react", "tailwindcss"], targetPlatform);
+      setOllamaNotice(getLastOllamaNotice());
       setCurrentApp(generated);
       setPrompt(textToUse);
       setStage("built");
@@ -490,6 +504,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     if (!consultationPlan) return;
 
     setBuilderError(null);
+    setOllamaNotice(null);
     setIsBuilding(true);
     const selectedOss = consultationPlan.curated_oss_stack
       .filter((p) => p.is_selected !== false)
@@ -507,6 +522,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
 
     try {
       const generated = await buildApp(enrichedPrompt, selectedOss, targetPlatform);
+      setOllamaNotice(getLastOllamaNotice());
       setCurrentApp(generated);
       setStage("built");
       setActiveViewMode("preview");
@@ -889,59 +905,119 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
             )}
 
             {/* Browser-Direct PC Ollama Loopback Bar (127.0.0.1:11434) */}
-            <div className="mt-3 pt-3 border-t border-subtle/60 px-2 flex flex-wrap items-center justify-between gap-2 text-left">
-              <div className="flex items-center gap-2 flex-wrap">
-                {ollamaStatus?.reachable && ollamaStatus.models.length > 0 ? (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>PC Ollama Connected (127.0.0.1:11434)</span>
+            <div className="mt-3 pt-3 border-t border-subtle/60 px-2 space-y-2 text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {ollamaStatus?.reachable && ollamaStatus.models.length > 0 ? (
+                    <>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <span>PC Ollama Connected ({ollamaStatus.endpoint.replace(/^https?:\/\//, "")})</span>
+                      </span>
+                      <select
+                        aria-label="Select local Ollama model"
+                        value={selectedOllamaModel}
+                        onChange={(e) => {
+                          setSelectedOllamaModel(e.target.value);
+                          saveOllamaModel(e.target.value);
+                        }}
+                        className="bg-[#121215] border border-teal-500/30 rounded-lg px-2.5 py-1 text-[11px] font-mono text-teal-200 focus:outline-none focus:border-teal-400 cursor-pointer"
+                      >
+                        {ollamaStatus.models.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : ollamaStatus?.reachable ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                      <Cpu className="w-3.5 h-3.5 text-amber-400" />
+                      <span>
+                        PC Ollama reachable at {ollamaStatus.endpoint}, 0 models pulled — run{" "}
+                        <code className="text-amber-200">ollama pull qwen3.5:4b</code>
+                      </span>
                     </span>
-                    <select
-                      aria-label="Select local Ollama model"
-                      value={selectedOllamaModel}
-                      onChange={(e) => {
-                        setSelectedOllamaModel(e.target.value);
-                        saveOllamaModel(e.target.value);
-                      }}
-                      className="bg-[#121215] border border-teal-500/30 rounded-lg px-2.5 py-1 text-[11px] font-mono text-teal-200 focus:outline-none focus:border-teal-400 cursor-pointer"
+                  ) : (
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300">
+                        <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>
+                          {ollamaStatus?.inIframe
+                            ? "AI Studio iframe blocks Chrome → 127.0.0.1 access. Open ForgeOS in its own tab and set OLLAMA_ORIGINS=*."
+                            : ollamaStatus?.reason ||
+                              "Browser → PC Ollama (127.0.0.1:11434) blocked/offline. Set OLLAMA_ORIGINS=* & restart Ollama."}
+                        </span>
+                      </div>
+                      {ollamaStatus?.reason && ollamaStatus.inIframe && (
+                        <div className="text-[10px] font-mono text-slate-500">
+                          Detail: {ollamaStatus.reason}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                  {ollamaStatus?.inIframe && !ollamaStatus?.reachable && typeof window !== "undefined" && (
+                    <a
+                      href={window.location.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/40 text-[11px] font-mono font-bold text-teal-200 transition-colors cursor-pointer"
+                      title="Open ForgeOS in a standalone browser tab so Chrome allows connecting to 127.0.0.1:11434"
                     >
-                      {ollamaStatus.models.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                ) : ollamaStatus?.reachable ? (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
-                    <Cpu className="w-3.5 h-3.5 text-amber-400" />
-                    <span>
-                      PC Ollama reachable, 0 models pulled — click download in Ollama Desktop (e.g. qwen3.5:4b) or run{" "}
-                      <code className="text-amber-200">ollama pull deepseek-r1:7b</code>
-                    </span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
-                    <Cpu className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>
-                      Browser → PC Ollama (<code className="text-slate-300">127.0.0.1:11434</code>) blocked/offline. On Windows, set{" "}
-                      <code className="text-teal-300">OLLAMA_ORIGINS=*</code> &amp; restart Ollama to use local/cloud models directly, or use built-in Cleanroom Synthesizer.
-                    </span>
-                  </span>
-                )}
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Open Standalone Tab</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowOllamaConfig((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-subtle text-[11px] font-mono text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <span>Endpoint</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={checkBrowserOllama}
+                    disabled={isProbingOllama}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-subtle text-[11px] font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
+                    title="Probe http://127.0.0.1:11434/api/tags and http://localhost:11434/api/tags"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isProbingOllama ? "animate-spin text-teal-400" : ""}`} />
+                    <span>{isProbingOllama ? "Checking..." : "Check PC Ollama"}</span>
+                  </button>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={checkBrowserOllama}
-                disabled={isProbingOllama}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-subtle text-[11px] font-mono text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
-                title="Probe http://127.0.0.1:11434/api/tags directly from your browser"
-              >
-                <RefreshCw className={`w-3 h-3 ${isProbingOllama ? "animate-spin text-teal-400" : ""}`} />
-                <span>{isProbingOllama ? "Checking..." : "Check PC Ollama"}</span>
-              </button>
+              {showOllamaConfig && (
+                <div className="p-2.5 rounded-lg bg-[#121215] border border-subtle flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <span className="text-slate-400">Custom URL:</span>
+                  <input
+                    type="text"
+                    value={customOllamaEndpoint}
+                    onChange={(e) => setCustomOllamaEndpoint(e.target.value)}
+                    placeholder="http://127.0.0.1:11434 or https://your-tunnel-url"
+                    className="flex-1 min-w-[200px] bg-[#080809] border border-subtle rounded px-2.5 py-1 text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-teal-500/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      saveCustomOllamaUrl(customOllamaEndpoint);
+                      checkBrowserOllama();
+                    }}
+                    className="px-2.5 py-1 rounded bg-teal-500 hover:bg-teal-400 text-black font-bold cursor-pointer"
+                  >
+                    Save &amp; Test
+                  </button>
+                  <div className="w-full text-[10px] text-slate-500 pt-1">
+                    Windows PowerShell CORS fix:{" "}
+                    <code className="text-teal-300">[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS","*","User")</code>{" "}
+                    (then Quit Ollama from system tray &amp; reopen).
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1001,6 +1077,11 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
             {builderError}
           </div>
         )}
+        {ollamaNotice && (
+          <div className="max-w-4xl mx-auto px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono">
+            {ollamaNotice}
+          </div>
+        )}
         <AppConsultationView
           consultation={consultationPlan}
           onUpdateConsultation={handleUpdateConsultation}
@@ -1018,6 +1099,18 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   // ==========================================
   return (
     <div className="space-y-6">
+      {ollamaNotice && (
+        <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono flex items-center justify-between gap-2">
+          <span>{ollamaNotice}</span>
+          <button
+            type="button"
+            onClick={() => setOllamaNotice(null)}
+            className="text-amber-200 hover:text-white cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {/* Top Banner with Clean App Info & Action Bar */}
       <div className="bg-[#0D0D0F] border border-subtle rounded-xl p-5 relative overflow-hidden flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
