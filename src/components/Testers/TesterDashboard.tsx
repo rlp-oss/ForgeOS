@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Tester } from "../../types";
 import { deleteTester } from "../../services/api";
 import { AccessModal } from "./AccessModal";
-import { StripeResetModal } from "./StripeResetModal";
+import { ContributorResetModal } from "./ContributorResetModal";
 import {
   Users,
   Search,
@@ -39,7 +39,7 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
   const [appFilter, setAppFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [selectedTesterForAccess, setSelectedTesterForAccess] = useState<Tester | null>(null);
-  const [selectedTesterForStripe, setSelectedTesterForStripe] = useState<Tester | null>(null);
+  const [selectedTesterForReset, setSelectedTesterForReset] = useState<Tester | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Filtered Testers
@@ -47,7 +47,7 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
     const matchesSearch =
       t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.stripe_customer_id.toLowerCase().includes(searchQuery.toLowerCase());
+      t.omega_contributor_id.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesApp = appFilter === "All" || t.app_access_list.includes(appFilter);
     const matchesStatus = statusFilter === "All" || t.current_subscription_status === statusFilter;
@@ -130,7 +130,7 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
 
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-slate-400">Stripe Active Subscriptions</p>
+            <p className="text-xs font-medium text-slate-400">Active Covenant Contributors</p>
             <p className="text-2xl font-bold text-emerald-400 mt-1">{activeSubs}</p>
             <p className="text-[11px] text-slate-400 mt-0.5">{trialingSubs} currently trialing</p>
           </div>
@@ -152,9 +152,9 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
 
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-slate-400">Past Due Sandbox Accounts</p>
+            <p className="text-xs font-medium text-slate-400">Past Due Sessions</p>
             <p className="text-2xl font-bold text-amber-400 mt-1">{pastDueSubs}</p>
-            <p className="text-[11px] text-amber-400/80 mt-0.5">Ready for Stripe Sandbox Reset</p>
+            <p className="text-[11px] text-amber-400/80 mt-0.5">Ready for Omega Session Reset</p>
           </div>
           <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
             <AlertTriangle className="w-5 h-5" />
@@ -173,7 +173,7 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, email, or Stripe Customer ID..."
+              placeholder="Search by name, email, or Contributor ID..."
               className="w-full bg-slate-950 border border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-slate-200 text-xs rounded-xl pl-9 pr-3 py-2 outline-none transition-all"
             />
           </div>
@@ -192,9 +192,9 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
             </select>
           </div>
 
-          {/* Stripe Status Filter */}
+          {/* Contributor Status Filter */}
           <div className="flex items-center gap-1 text-xs text-slate-400">
-            <span className="hidden sm:inline">Stripe:</span>
+            <span className="hidden sm:inline">Status:</span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -216,7 +216,7 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
           className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-2 shadow-md shadow-blue-500/20 cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
-          <span>Add New Beta Tester</span>
+          <span>Register Contributor</span>
         </button>
       </div>
 
@@ -226,9 +226,9 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-950 border-b border-slate-800 text-slate-400 font-mono text-[11px] uppercase tracking-wider">
-                <th className="py-3 px-4">Tester / Email</th>
+                <th className="py-3 px-4">Contributor / Email</th>
                 <th className="py-3 px-4">App Access Permissions</th>
-                <th className="py-3 px-4">Stripe Sandbox Status</th>
+                <th className="py-3 px-4">Omega Contributor Status</th>
                 <th className="py-3 px-4">Last Activity</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -288,12 +288,19 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
                       </div>
                     </td>
 
-                    {/* Stripe Sandbox Status */}
+                    {/* Omega Contributor Status */}
                     <td className="py-3.5 px-4">
                       <div className="space-y-0.5">
-                        <div>{getStatusBadge(tester.current_subscription_status)}</div>
+                        <div className="flex items-center gap-1.5">
+                          {getStatusBadge(tester.current_subscription_status)}
+                          {tester.contributor_role && (
+                            <span className="px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-300 border border-teal-500/20 text-[10px] font-mono">
+                              {tester.contributor_role}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] font-mono text-slate-500">
-                          {tester.stripe_customer_id}
+                          {tester.omega_contributor_id}
                         </div>
                       </div>
                     </td>
@@ -322,13 +329,13 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
                         </button>
 
                         <button
-                          id={`btn-reset-stripe-${tester.id}`}
-                          onClick={() => setSelectedTesterForStripe(tester)}
-                          title="Reset Stripe Sandbox State & Test Clock"
+                          id={`btn-reset-contributor-${tester.id}`}
+                          onClick={() => setSelectedTesterForReset(tester)}
+                          title="Reset Omega Contributor Session"
                           className="p-1.5 bg-slate-800 hover:bg-amber-600 text-slate-300 hover:text-white rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1 px-2.5"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          <span className="hidden md:inline">Reset Stripe</span>
+                          <span className="hidden md:inline">Reset Session</span>
                         </button>
 
                         <button
@@ -360,11 +367,11 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
         }}
       />
 
-      {/* Stripe Sandbox Reset Modal */}
-      <StripeResetModal
-        tester={selectedTesterForStripe}
-        isOpen={Boolean(selectedTesterForStripe)}
-        onClose={() => setSelectedTesterForStripe(null)}
+      {/* Omega Contributor Reset Modal */}
+      <ContributorResetModal
+        tester={selectedTesterForReset}
+        isOpen={Boolean(selectedTesterForReset)}
+        onClose={() => setSelectedTesterForReset(null)}
         onResetCompleted={(updated) => {
           onTesterUpdated(updated);
         }}

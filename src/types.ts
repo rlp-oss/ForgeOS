@@ -37,15 +37,19 @@ export interface AppConsultationPlan {
   architecture_notes: string[];
 }
 
-export type NavigationTab = "builder" | "testers" | "broadcast" | "feedback" | "stripe" | "compliance" | "royalties";
+export type NavigationTab = "builder" | "forge-ops" | "testers" | "broadcast" | "feedback" | "sovereign-rail" | "compliance" | "royalties";
+
+export type ContributorRole = "$FOOD" | "$MED" | "$CREW" | "Developer";
 
 export interface Tester {
   id: string;
   name: string;
   email: string;
+  contributor_role?: ContributorRole;
+  corridor?: string;
   app_access_list: string[];
   current_subscription_status: "active" | "trialing" | "past_due" | "canceled" | "incomplete";
-  stripe_customer_id: string;
+  omega_contributor_id: string;
   welcome_email_sent: boolean;
   joined_date: string;
   last_active: string;
@@ -161,25 +165,48 @@ export interface LicenseComplianceReport {
   disclaimer: string;
 }
 
-// Stripe Sandbox Test Clock & Metrics
-export interface TestClockState {
-  current_simulated_time: string;
-  days_advanced: number;
-  active_sub_count: number;
+// Sovereign Direct-Rail Telemetry & Webhooks
+export interface OmegaRailMetrics {
+  current_time?: string;
+  rail: string;
+  corridor: string;
+  omega_hub_url: string;
+  sdk_version?: string;
+  app_id?: string;
+  code?: string;
+  active_contributor_count: number;
   past_due_count: number;
   trialing_count: number;
-  simulated_mrr: number;
-  recovery_rate_pct: number;
+  canceled_count?: number;
+  processed_volume_usd: number;
+  ops_allocation_usd: number;
+  society_covenant_fund_usd: number;
+  pool_a_creators_usd: number;
+  pool_b_stewards_usd: number;
+  pool_c_humanitarian_usd: number;
+  c2pa_records_count?: number;
 }
 
-export interface SimulatedWebhook {
+export interface OmegaWebhookEvent {
   id: string;
   event_type: string;
-  customer_id: string;
-  tester_name: string;
+  contributor_id: string;
+  contributor_name: string;
   timestamp: string;
   payload_summary: string;
-  status: "delivered" | "retrying" | "acknowledged";
+  status: "delivered" | "verified" | "retrying" | "acknowledged";
+  signature_verified?: boolean;
+  corridor?: string;
+  amount_cents?: number;
+}
+
+export interface OmegaCheckoutSessionResponse {
+  success: boolean;
+  checkoutUrl: string;
+  session_id: string;
+  sig: string;
+  omegaHubUrl: string;
+  params: Record<string, string>;
 }
 
 // Feedback-to-Code Fix Result
@@ -202,7 +229,7 @@ export interface MagicLinkResponse {
   qr_code_mock: string;
 }
 
-// Open-Source Royalty & Stripe Connect Types
+// Open-Source Royalty & 50% People's Covenant Direct-Rail Types
 export interface MaintainerRoyalty {
   id: string;
   package_name: string;
@@ -217,7 +244,7 @@ export interface MaintainerRoyalty {
   status: "Accumulating" | "Threshold Reached" | "Claimed & Connected" | "Dispatched";
   claim_token: string;
   github_verified_user?: string;
-  stripe_connect_account_id?: string;
+  rail_account_id?: string;
   tax_form_status: "W-9 Verified" | "W-8BEN Verified" | "Pending";
   payout_country: string;
   last_payout_date?: string;
@@ -225,13 +252,18 @@ export interface MaintainerRoyalty {
 }
 
 export interface RoyaltyPoolSummary {
-  allocation_percentage: number; // e.g. 10%
+  allocation_percentage: number; // 50% People's Covenant Society Fund (35% Pool A Creators / 7.5% Pool B / 7.5% Pool C)
   total_revenue_processed_usd: number;
   total_royalty_allocated_usd: number;
   total_royalty_paid_usd: number;
   pending_escrow_usd: number;
+  ops_allocation_usd: number;
+  society_covenant_fund_usd: number;
+  pool_a_creators_usd: number;
+  pool_b_stewards_usd: number;
+  pool_c_humanitarian_usd: number;
   active_maintainers_count: number;
-  connected_stripe_accounts_count: number;
+  connected_rail_accounts_count: number;
   tax_compliance_rate_pct: number;
 }
 
@@ -240,7 +272,7 @@ export interface RoyaltyPayoutTransaction {
   maintainer_id: string;
   package_name: string;
   amount_usd: number;
-  stripe_transfer_id: string;
+  rail_transfer_id: string;
   destination_account: string;
   status: "succeeded" | "in_transit" | "failed";
   created_at: string;
@@ -323,11 +355,11 @@ export interface RollbackAuditResult {
 }
 
 // ==========================================
-// MULTI-AI CODING ENGINE CO-PRODUCTION TYPES
+// DUAL-MODEL LOCAL INFERENCE DISPATCHER (127.0.0.1:11434)
 // ==========================================
 
-export type AIEngineProvider = "gemini" | "anthropic" | "openai" | "deepseek" | "groq";
-export type AIEngineRole = "architect" | "coder" | "critic" | "synthesizer";
+export type AIEngineProvider = "deepseek-r1" | "llama-3.2";
+export type AIEngineRole = "ast_architect" | "code_remediator" | "prose_narrator" | "security_auditor";
 
 export interface AIEngineConfig {
   id: string;
@@ -335,6 +367,7 @@ export interface AIEngineConfig {
   provider: AIEngineProvider;
   role: AIEngineRole;
   model: string;
+  endpoint: string;
   avatar_color: string;
   tagline: string;
   is_active: boolean;
@@ -347,7 +380,7 @@ export interface AgentPeerMessage {
   engine_name: string;
   provider: AIEngineProvider;
   role: AIEngineRole;
-  phase: "Analysis & Schema" | "Code Generation" | "Peer Review & Critique" | "Synthesis & Build";
+  phase: "AST Analysis & LDM Check" | "DeepSeek-R1 Remediation" | "Llama-3.2 Documentation" | "Cleanroom Synthesis";
   thought_process: string;
   proposed_patch_summary?: string;
   critique_rating?: number; // 1-10
@@ -357,10 +390,9 @@ export interface AgentPeerMessage {
 }
 
 export type CoProductionPipelineMode =
-  | "architect_coder_critic" // 3-stage pipeline (Architect -> Builder -> Auditor)
-  | "dual_peer_debate" // 2 models debate and cross-verify
-  | "ensemble_consensus" // Multi-model voting & consensus
-  | "speed_gemini_trio"; // Instant ultra-fast parallel Gemini agents
+  | "dual_local_dispatcher" // DeepSeek-R1 (Code/AST) + Llama-3.2 (Prose/Docs)
+  | "deepseek_ast_quarantine" // DeepSeek-R1 AST Quarantine & Remediation Focus
+  | "llama_prose_mirror"; // Llama-3.2 Narrative & Technical Documentation Focus
 
 export interface CoProductionRequest {
   prompt: string;
@@ -392,11 +424,92 @@ export interface CoProductionResponse {
 }
 
 export interface EngineAPIKeyStatus {
-  gemini: { available: boolean; source: string; model: string };
-  anthropic: { available: boolean; source: string; model: string };
-  openai: { available: boolean; source: string; model: string };
-  deepseek: { available: boolean; source: string; model: string };
-  groq: { available: boolean; source: string; model: string };
+  router_url: string;
+  air_gap_loopback_only: boolean;
+  ollama_reachable: boolean;
+  deepseek_r1: { available: boolean; source: string; model: string; domain: string };
+  llama_3_2: { available: boolean; source: string; model: string; domain: string };
+}
+
+// ==========================================
+// FORGEOS AST QUARANTINE, COVENANT & SDK COMPILER TYPES
+// ==========================================
+
+export type AstViolationCategory =
+  | "EGRESS_NETWORK_SOCKET"
+  | "FORBIDDEN_TELEMETRY"
+  | "EXPOSED_CREDENTIALS"
+  | "COPYLEFT_RISK";
+
+export interface AstViolationNode {
+  id: string;
+  category: AstViolationCategory;
+  severity: "critical" | "high" | "medium";
+  line: number;
+  column: number;
+  nodeType: string;
+  identifier: string;
+  snippet: string;
+  message: string;
+  suggestedFix: string;
+}
+
+export interface AstTreeNodeSummary {
+  nodeType: string;
+  name: string;
+  line: number;
+  status: "clean" | "quarantined";
+}
+
+export interface AstScanResult {
+  id: string;
+  filename: string;
+  status: "CLEANROOM_VERIFIED" | "QUARANTINED" | "REMEDIATED";
+  parsedWith: "@babel/parser";
+  scannedAt: string;
+  totalNodesScanned: number;
+  treeNodes: AstTreeNodeSummary[];
+  violations: AstViolationNode[];
+  summary: string;
+  sourceCode: string;
+  remediatedCode?: string;
+  remediatedByModel?: string;
+}
+
+export interface ForgeSignoffRecord {
+  id: string;
+  developerName: string;
+  developerEmail: string;
+  appId: string;
+  railAccountId: string;
+  srkKeyId: string;
+  srkPublicKeyJwk: string;
+  curve: "P-256 (prime256v1)";
+  covenantAccepted: boolean;
+  covenantVersion: string;
+  c2paAssertion: string;
+  signedAt: string;
+}
+
+export interface CompiledSdkPackage {
+  packageName: string;
+  version: string;
+  appId: string;
+  railAccountId: string;
+  srkKeyId: string;
+  covenantWebhookUrl: string;
+  c2paAssertionTag: string;
+  files: { filename: string; content: string }[];
+  c2paManifest: {
+    id: string;
+    standard: "C2PA-JUMBF-v2.1";
+    algorithm: "ECDSA-SHA256";
+    curve: "prime256v1";
+    compliance: "FT-2026 / EU-AI-ACT-ART-50-53";
+    sha256: string;
+    signatureHex: string;
+    signedAt: string;
+  };
 }
 
 // ==========================================
@@ -506,7 +619,7 @@ export interface AuthUser {
   created_oss_count: number;
   total_royalties_earned: number;
   github_handle?: string;
-  stripe_connected: boolean;
+  rail_connected: boolean;
   is_logged_in: boolean;
 }
 

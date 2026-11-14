@@ -45,7 +45,7 @@ By accessing, synthesizing, deploying, or testing software applications created 
 All code, software artifacts, database schemas, audio DSP modules, and digital architectures synthesized through ReForgeOS are 100% the intellectual property of the account creator. ReForgeOS asserts zero proprietary copyright claim over your synthesized client or backend codebases.
 
 3. BETA TESTER SANDBOX & RECOVERY GUARANTEE
-Beta tester access is governed under strict sandbox protocols. Access to applications in the "Testing Stage" is restricted strictly to designated whitelisted emails. Test clocks and simulated Stripe Sandbox events do not process real fiat currency or bank transfers.
+Beta tester and contributor access is governed under strict Omega Protocol v3.0.0-cleanroom guardrails. Access to applications in the "Testing Stage" is restricted strictly to designated whitelisted emails. Sovereign Direct-Rail (canada-rtr) settlements follow the 50% People's Covenant (50% Infrastructure & Ops, 35% Pool A Creators, 7.5% Pool B Stewards, 7.5% Pool C $FOOD/$MED).
 
 4. AUTOMATED OPEN-SOURCE COMPLIANCE (OSPO)
 Applications built through ReForgeOS utilize only permissive (MIT, Apache-2.0, BSD-3-Clause, ISC) open-source libraries. Any copyleft dependencies (GPL/AGPL) that could compromise proprietary IP are strictly quarantined and flagged by our automated Work-Checker prior to deployment.
@@ -66,10 +66,10 @@ Last Revised: August 17, 2026
 We adhere strictly to Article 5(1)(c) of the General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA). ReForgeOS collects only data strictly necessary to facilitate tester onboarding, role authentication, and error telemetry.
 
 2. ZERO PROPRIETARY CODE LOGGING OR AI TRAINING
-ReForgeOS does NOT log, store, or train foundational AI models on your private codebases, audio assets, or business logic. All multi-AI consensus queries to Google Gemini, Anthropic Claude, and OpenAI are processed under enterprise Zero-Data-Retention (ZDR) agreements.
+ReForgeOS does NOT log, store, or train foundational AI models on your private codebases, audio assets, or business logic. All inference executes locally via loopback 127.0.0.1:11434 using DeepSeek-R1 (7B) and Llama-3.2 (3B) under Zero-Ingestion guarantees.
 
 3. GDPR RIGHT TO BE FORGOTTEN (ARTICLE 17)
-Every tester and developer possesses the unilateral right to permanently wipe their profile, feedback submissions, and Stripe customer mapping with a single click in the Compliance Center. Once purged, cryptographic deletion is instantaneous and irreversible.
+Every contributor and developer possesses the unilateral right to permanently wipe their profile, feedback submissions, and Omega contributor mapping with a single click in the Compliance Center. Once purged, cryptographic deletion is instantaneous and irreversible.
 
 4. DATA ENCRYPTION STANDARDS
 - In Transit: TLS 1.3 enforced across all container endpoints and reverse-proxy ingress routes.
@@ -88,7 +88,7 @@ ReForgeOS uses ephemeral Bearer JWT tokens and WebCrypto magic-links, eliminatin
 Version 2.6 Enterprise Edition
 
 1. STRICT SERVER-SIDE SECRET ISOLATION
-All sensitive API keys (Gemini API, Stripe Secret Keys, Firebase Admin SDK credentials) are permanently sequestered in backend server environments (/api/*). Client-side bundles are scanned prior to build to guarantee that no secret keys are exposed to the browser DOM.
+All sensitive server keys and configuration (OMEGA_GATEWAY_SECRET, LOCAL_AI_ROUTER_URL, Firebase Admin SDK credentials) are permanently sequestered in backend server environments (/api/*). Client-side bundles are scanned prior to build via @babel/parser AST quarantine to guarantee zero secret or outbound telemetry exposure.
 
 2. CONTAINER ISOLATION & PORT 3000 INGRESS ROUTING
 ReForgeOS containerizes all microservices inside isolated Google Cloud Run execution boundaries. External traffic is routed through hardened NGINX ingress proxies binding strictly to 0.0.0.0:3000. All auxiliary ports are firewalled by default.
@@ -118,14 +118,14 @@ Current Status: Active & Audited (SOC 2 Type II / ISO 27001 Compliant)
 - Location: US-East1 / US-Central1
 - Purpose: Application container hosting, server execution, database persistence
 
-2. PAYMENT & BILLING INFRASTRUCTURE
-- Provider: Stripe, Inc. (Stripe Connect, Stripe Elements)
-- Purpose: Beta tester subscription sandbox, payment tokenization, maintainer royalty disbursements
+2. SOVEREIGN DIRECT-RAIL & PROVENANCE INFRASTRUCTURE
+- Provider: H.U.M.A.N. Omega Hub (Sovereign Direct-Rail / canada-rtr, C2PA-JUMBF-v2.1, EU-AI-ACT-ART-50-53)
+- Purpose: HMAC-SHA256 signed /pay settlements, 50% People's Covenant disbursements, C2PA record sync
 
-3. ARTIFICIAL INTELLIGENCE INFERENCE
-- Provider: Google AI Studio / Gemini API (@google/genai)
-- Purpose: Multi-AI orchestration, natural language code synthesis, acoustic physical modeling
-- Policy: Enterprise Zero-Retention (No model training on user payloads)
+3. ARTIFICIAL INTELLIGENCE INFERENCE & COMPUTE PARITY
+- Provider: Local Loopback Dispatcher (127.0.0.1:11434) running deepseek-r1:7b (Code/AST) and llama3.2:3b (Prose/Docs) on standard silicon today (neuromorphic ~20W target remains future R&D when hardware matures)
+- Purpose: Zero-Ingestion AST code remediation, C2PA manifest verification, and developer documentation
+- Policy: Strict Loopback Air-Gap (Zero external LLM egress)
 
 4. REPO & OPEN-SOURCE DISCOVERY
 - Provider: GitHub API (GitHub, Inc.)

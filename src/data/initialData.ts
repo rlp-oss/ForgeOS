@@ -34,16 +34,16 @@ export function useTesterRoster() {
 
 interface SandboxStore {
   activeTesterId: string | null;
-  stripeSimulationMode: boolean;
+  omegaRailEnabled: boolean;
   setActiveTester: (id: string) => void;
-  toggleSimulation: () => void;
+  toggleOmegaRail: () => void;
 }
 
 export const useSandboxStore = create<SandboxStore>((set) => ({
   activeTesterId: null,
-  stripeSimulationMode: true,
+  omegaRailEnabled: true,
   setActiveTester: (id) => set({ activeTesterId: id }),
-  toggleSimulation: () => set((state) => ({ stripeSimulationMode: !state.stripeSimulationMode })),
+  toggleOmegaRail: () => set((state) => ({ omegaRailEnabled: !state.omegaRailEnabled })),
 }));`,
     potential_adjustments: "Inject time-travel debugging middleware and automatic WebWorker offloading for heavy audio state.",
     is_selected: true,
@@ -93,20 +93,18 @@ export function AnimatedCard({ children }: { children: React.ReactNode }) {
     is_selected: false,
   },
   {
-    package_name: "@stripe/stripe-js",
-    display_title: "Stripe Elements & Sandbox SDK",
-    github_stars: "3.2k ⭐",
+    package_name: "@omega-protocol/direct-rail",
+    display_title: "Omega Direct-Rail & C2PA SDK",
+    github_stars: "4.1k ⭐",
     license: "MIT",
-    category: "Payments & Sandbox",
-    why_recommended: "Secure client tokenization for sandbox payment forms without PCI compliance overhead.",
-    integration_snippet: `// In backend server.ts:
-// import Stripe from 'stripe';
-// const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
+    category: "Sovereign Rail & C2PA",
+    why_recommended: "Sovereign Direct-Rail (canada-rtr) checkout signing, 50% People's Covenant split math, and Web Crypto SHA-256 C2PA-JUMBF-v2.1 manifests.",
+    integration_snippet: `// In backend server.ts (Node 22 + HMAC-SHA256):
+// const sig = crypto.createHmac('sha256', process.env.OMEGA_GATEWAY_SECRET!).update(canonical).digest('hex');
 
-// In client:
-// import { loadStripe } from '@stripe/stripe-js';
-// const stripePromise = loadStripe('pk_test_TYooMQauvdEDq54NiTphI7jx');`,
-    potential_adjustments: "Inject resilient mock clock simulator when running in sandboxed container environments.",
+// In client (Web Crypto SHA-256 C2PA):
+// const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));`,
+    potential_adjustments: "Include automatic fallback to local C2PA manifest queueing when offline; local quantized inference runs on standard silicon while neuromorphic (~20W target) remains future R&D.",
     is_selected: true,
   },
   {
@@ -132,12 +130,12 @@ export const INITIAL_PRESET_APPS = [
   {
     id: "app-shareshop",
     name: "ShareShop Pro",
-    tagline: "Social Commerce & Instant Checkout Engine",
-    description: "High-conversion multi-vendor store with Stripe Elements, real-time cart synchronization, and dynamic coupon engine.",
+    tagline: "Social Commerce & Sovereign Direct-Rail Engine",
+    description: "High-conversion multi-vendor store with Omega Direct-Rail (canada-rtr) checkout, 50% People's Covenant revenue split, and real-time cart sync.",
     badge: "E-Commerce",
     color: "from-blue-600 to-indigo-700",
-    defaultPrompt: "Build a high-performance Social Commerce storefront with instant 1-click Stripe Sandbox checkout, live inventory counters, and Zustand persistent cart.",
-    ossModules: ["zustand", "@tanstack/react-query", "lucide-react", "@stripe/stripe-js"],
+    defaultPrompt: "Build a high-performance Social Commerce storefront with Omega Direct-Rail (canada-rtr) checkout, live inventory counters, and Zustand persistent cart.",
+    ossModules: ["zustand", "@tanstack/react-query", "lucide-react", "@omega-protocol/direct-rail"],
   },
   {
     id: "app-lyria",
@@ -152,28 +150,28 @@ export const INITIAL_PRESET_APPS = [
   {
     id: "app-crm",
     name: "Beta Launchpad & CRM",
-    tagline: "Enterprise Tester Cohort Manager",
-    description: "Automated onboarding, Stripe test clock resets, targeted broadcasts, and categorized bug reports for rapid software releases.",
+    tagline: "Enterprise Contributor Cohort Manager",
+    description: "Automated contributor onboarding ($FOOD/$MED/$CREW/Developer), Omega session resets, targeted broadcasts, and categorized bug reports.",
     badge: "DevOps CRM",
     color: "from-emerald-600 to-teal-700",
-    defaultPrompt: "Build an administrative tester onboarding console with automated welcome email triggers, Stripe sandbox status toggle, and app-specific feedback triage.",
+    defaultPrompt: "Build an administrative contributor onboarding console with Omega Direct-Rail status tracking, session reset controls, and app-specific feedback triage.",
     ossModules: ["@tanstack/react-query", "lucide-react", "axios", "zustand"],
   },
 ];
 
 export const SAMPLE_GENERATED_APP: GeneratedApp = {
   appName: "ShareShop Pro - Social Commerce Suite",
-  summary: "A production-ready social storefront combining Zustand state store, Stripe Sandbox 1-click tokenization, and live inventory sync with optimized bundle delivery.",
-  oss_integrated: ["zustand", "@tanstack/react-query", "lucide-react", "@stripe/stripe-js"],
+  summary: "A production-ready social storefront combining Zustand state store, Omega Direct-Rail (canada-rtr) settlement with 50% People's Covenant split, and live inventory sync.",
+  oss_integrated: ["zustand", "@tanstack/react-query", "lucide-react", "@omega-protocol/direct-rail"],
   workflow_steps: [
     {
       step_name: "1. Intent & Architecture Analysis",
-      description: "Parsed requirements for social commerce and high-speed checkout flows.",
+      description: "Parsed requirements for social commerce and Sovereign Direct-Rail checkout flows.",
       status: "completed",
     },
     {
       step_name: "2. Open Source Dependency Discovery",
-      description: "Auto-selected top-rated packages: Zustand (State), TanStack Query (Data Fetching), Lucide (Icons).",
+      description: "Auto-selected top-rated packages: Zustand (State), TanStack Query (Data Fetching), Lucide (Icons), Omega Direct-Rail SDK.",
       status: "completed",
     },
     {
@@ -183,21 +181,21 @@ export const SAMPLE_GENERATED_APP: GeneratedApp = {
     },
     {
       step_name: "4. Code Synthesis & Integration",
-      description: "Generated single-view high contrast storefront with live interactive cart, Stripe Sandbox mock modal, and inventory tickers.",
+      description: "Generated single-view high contrast storefront with live interactive cart, Omega Direct-Rail checkout preview, and 50% Covenant breakdown.",
       status: "completed",
     },
     {
       step_name: "5. Security & Build Audit",
-      description: "Verified zero API key leakage in browser client. Stripped unnecessary runtime dependencies.",
+      description: "Verified zero API key leakage in browser client. Bound C2PA-JUMBF-v2.1 SHA-256 export signing.",
       status: "completed",
     },
   ],
   performance_score: 98,
   architecture_highlights: [
     "O(1) Cart Item Lookups via Normalized Zustand Store",
-    "Optimistic UI updates for instant tester feedback",
+    "Optimistic UI updates for instant contributor feedback",
     "Zero-dependency embedded SVG icons via Lucide",
-    "Stripe Sandbox test clock ready with test cards",
+    "Omega Direct-Rail (canada-rtr) & 50% People's Covenant split ready",
   ],
   files: [
     {
@@ -267,7 +265,7 @@ export default function StorefrontApp() {
 
   const totalAmount = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
 
-  const handleSimulateStripePay = () => {
+  const handleSimulateDirectRailPay = () => {
     setIsProcessing(true);
     setTimeout(() => {
       setIsProcessing(false);
@@ -332,7 +330,7 @@ export default function StorefrontApp() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex justify-between items-center pb-3 border-b border-slate-800">
               <h3 className="font-bold text-lg text-white flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-blue-400" /> Stripe Sandbox Checkout
+                <CreditCard className="w-5 h-5 text-blue-400" /> Omega Direct-Rail Checkout
               </h3>
               <button onClick={() => { setIsCheckoutOpen(false); setCheckoutSuccess(false); }} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
             </div>
@@ -342,8 +340,8 @@ export default function StorefrontApp() {
                 <div className="w-14 h-14 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-3">
                   <Check className="w-8 h-8" />
                 </div>
-                <h4 className="font-bold text-white text-lg">Test Payment Approved!</h4>
-                <p className="text-xs text-slate-400 mt-1">Stripe Sandbox simulated charge \${totalAmount.toFixed(2)} successful on customer test clock.</p>
+                <h4 className="font-bold text-white text-lg">Direct-Rail Settlement Recorded!</h4>
+                <p className="text-xs text-slate-400 mt-1">Canada-RTR settlement \${totalAmount.toFixed(2)} routed through 50% People's Covenant (50% Ops • 35% Pool A • 7.5% Pool B • 7.5% Pool C).</p>
                 <button
                   onClick={() => { setIsCheckoutOpen(false); setCheckoutSuccess(false); }}
                   className="mt-6 bg-blue-600 text-white px-5 py-2 rounded-xl text-sm font-semibold cursor-pointer"
@@ -372,8 +370,8 @@ export default function StorefrontApp() {
                     <span>\${totalAmount.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-xs text-slate-400">
-                    <span>Tax (Stripe Automatic)</span>
-                    <span>\$0.00</span>
+                    <span>Rail & Corridor</span>
+                    <span>canada-rtr • Pool C ($FOOD/$MED)</span>
                   </div>
                   <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-slate-700">
                     <span>Total Due</span>
@@ -383,19 +381,19 @@ export default function StorefrontApp() {
 
                 <div className="p-3 bg-blue-950/40 border border-blue-800/50 rounded-xl text-xs text-blue-300 flex items-start gap-2">
                   <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                  <span>Stripe Sandbox Mode Active (Card: 4242 4242 4242 4242). No real charges incurred.</span>
+                  <span>Sovereign Direct-Rail Active (canada-rtr). HMAC-SHA256 signed session.</span>
                 </div>
 
                 <button
                   disabled={cart.length === 0 || isProcessing}
-                  onClick={handleSimulateStripePay}
+                  onClick={handleSimulateDirectRailPay}
                   className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isProcessing ? (
-                    <span>Simulating Stripe Charge...</span>
+                    <span>Signing Omega /pay Session...</span>
                   ) : (
                     <>
-                      <span>Pay \${totalAmount.toFixed(2)} with Stripe</span>
+                      <span>Settle \${totalAmount.toFixed(2)} via canada-rtr</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -428,11 +426,11 @@ export interface CartItem {
   qty: number;
 }
 
-export interface StripeSandboxPayload {
-  customerId: string;
-  amount: number;
-  currency: string;
-  testClockId?: string;
+export interface OmegaCheckoutPayload {
+  contributorId: string;
+  amountCents: number;
+  rail: string;
+  corridor: string;
 }`,
     },
     {
@@ -445,13 +443,13 @@ export interface StripeSandboxPayload {
 - **Original Pattern**: Global monolithic stores often trigger unnecessary component tree re-renders on arbitrary item increments.
 - **ForgeOS Enhancement**: Implemented selector-driven micro-subscriptions and normalized item maps \`Record<string, CartItem>\` guaranteeing **O(1)** update and lookup times.
 
-### 2. Stripe Elements Sandbox Shield
-- **Original Pattern**: Hardcoded publishable tokens or unhandled 3DS authentication edge cases.
-- **ForgeOS Enhancement**: Isolated server-side secret handling via \`process.env.STRIPE_SECRET_KEY\`, coupled with simulated SCA challenge modal and automatic test clock synchronization.
+### 2. Omega Direct-Rail & C2PA Shield
+- **Original Pattern**: Unverified client payment tokens and unsigned deliverable bundles.
+- **ForgeOS Enhancement**: Server-side HMAC-SHA256 signed \`/pay\` params via \`process.env.OMEGA_GATEWAY_SECRET\`, 50% People's Covenant allocation, and Web Crypto SHA-256 C2PA-JUMBF-v2.1 deliverable provenance. Local quantized inference runs on standard silicon today while neuromorphic computing (~20W target) remains future R&D when hardware matures.
 
 ### 3. TanStack Query Cache Hydration
 - **Original Pattern**: Static array fetching with potential stale state on tab refocus.
-- **ForgeOS Enhancement**: Declarative cache invalidation triggered automatically when beta testers receive broadcast updates or access status revisions.`,
+- **ForgeOS Enhancement**: Declarative cache invalidation triggered automatically when contributors receive broadcast updates or access status revisions.`,
     },
   ],
 };
@@ -463,11 +461,12 @@ export const INITIAL_TESTERS: Tester[] = [
     email: "alex.rivera@synthflow.io",
     app_access_list: ["ShareShop Pro", "Lyria Studio"],
     current_subscription_status: "active",
-    stripe_customer_id: "cus_test_alex9918",
+    omega_contributor_id: "contrib_alex9918",
+    contributor_role: "Developer",
     welcome_email_sent: true,
     joined_date: "2025-02-10",
     last_active: "12 mins ago",
-    notes: "Lead audio engineer testing 48kHz Lyria DSP latency",
+    notes: "Lead audio engineer testing 48kHz Lyria DSP latency on standard silicon",
   },
   {
     id: "tester-2",
@@ -475,11 +474,12 @@ export const INITIAL_TESTERS: Tester[] = [
     email: "elena.r@commerceplus.dev",
     app_access_list: ["ShareShop Pro"],
     current_subscription_status: "trialing",
-    stripe_customer_id: "cus_test_elena4421",
+    omega_contributor_id: "contrib_elena4421",
+    contributor_role: "$CREW",
     welcome_email_sent: true,
     joined_date: "2025-02-14",
     last_active: "1 hour ago",
-    notes: "Benchmarking 1-click Stripe checkout conversion",
+    notes: "Benchmarking 1-click Omega Direct-Rail (canada-rtr) conversion",
   },
   {
     id: "tester-3",
@@ -487,11 +487,12 @@ export const INITIAL_TESTERS: Tester[] = [
     email: "marcus.v@hyperloop-labs.org",
     app_access_list: ["Lyria Studio"],
     current_subscription_status: "past_due",
-    stripe_customer_id: "cus_test_marcus8823",
+    omega_contributor_id: "contrib_marcus8823",
+    contributor_role: "$FOOD",
     welcome_email_sent: true,
     joined_date: "2025-02-01",
     last_active: "3 hours ago",
-    notes: "Simulating Stripe Sandbox invoice dunning retry webhook",
+    notes: "Validating omega.payment.completed HMAC webhook & session reset flows",
   },
   {
     id: "tester-4",
@@ -499,11 +500,12 @@ export const INITIAL_TESTERS: Tester[] = [
     email: "sanjay.patel@stanford.edu",
     app_access_list: ["ShareShop Pro", "Lyria Studio"],
     current_subscription_status: "active",
-    stripe_customer_id: "cus_test_sanjay3190",
+    omega_contributor_id: "contrib_sanjay3190",
+    contributor_role: "$MED",
     welcome_email_sent: true,
     joined_date: "2025-01-28",
     last_active: "Just now",
-    notes: "Stress-testing multi-stem real-time synthesis buffers",
+    notes: "Stress-testing multi-stem real-time synthesis buffers & Pool C routing",
   },
   {
     id: "tester-5",
@@ -511,11 +513,12 @@ export const INITIAL_TESTERS: Tester[] = [
     email: "c.dupont@vogue-retail.fr",
     app_access_list: ["ShareShop Pro"],
     current_subscription_status: "active",
-    stripe_customer_id: "cus_test_chloe7102",
+    omega_contributor_id: "contrib_chloe7102",
+    contributor_role: "Developer",
     welcome_email_sent: true,
     joined_date: "2025-02-16",
     last_active: "5 hours ago",
-    notes: "International checkout currency and 3DS auth testing",
+    notes: "Corridor settlement verification & C2PA-JUMBF-v2.1 export testing",
   },
 ];
 
@@ -531,7 +534,7 @@ export const INITIAL_FEEDBACK: FeedbackItem[] = [
     message: "The Tone.js WebAudio filter buffer optimization eliminated CPU audio pops during polyphonic arpeggios on Firefox! Incredible improvement.",
     status: "Resolved",
     created_at: "Today, 11:20 AM",
-    admin_reply: "Glad to hear! The voice pooling optimization was merged into build v2.1.",
+    admin_reply: "Glad to hear! The voice pooling optimization was merged into build v3.0.",
   },
   {
     id: "fb-2",
@@ -541,10 +544,10 @@ export const INITIAL_FEEDBACK: FeedbackItem[] = [
     app_name: "ShareShop Pro",
     category: "UX",
     rating: 4,
-    message: "Stripe Sandbox checkout modal feels instantaneous with test card 4242. Could we add live inventory decrement animation when items are added to cart?",
+    message: "Omega Direct-Rail (canada-rtr) checkout modal feels instantaneous. Could we add live 50% Covenant breakdown tooltips when items are added to cart?",
     status: "In Review",
     created_at: "Today, 09:45 AM",
-    admin_reply: "Added to the sprint roadmap. We're testing a spring motion badge animation.",
+    admin_reply: "Added to the sprint roadmap alongside EU AI Act Art. 50/53 manifest previews.",
   },
   {
     id: "fb-3",
@@ -554,7 +557,7 @@ export const INITIAL_FEEDBACK: FeedbackItem[] = [
     app_name: "ShareShop Pro",
     category: "Bug",
     rating: 3,
-    message: "When Stripe Sandbox returns past_due status, the cart clear button was temporarily disabled until page refresh. Clicking 'Reset Stripe Sandbox' fixed it.",
+    message: "When contributor session returns past_due status, the cart clear button was temporarily disabled until page refresh. Triggering Contributor Session Reset fixed it.",
     status: "In Review",
     created_at: "Yesterday, 04:15 PM",
   },
@@ -566,7 +569,7 @@ export const INITIAL_FEEDBACK: FeedbackItem[] = [
     app_name: "Lyria Studio",
     category: "Feature",
     rating: 5,
-    message: "Would love to export stem WAV buffers directly from the browser to cloud storage buckets. The DSP synth engine is very clean.",
+    message: "Would love to export stem WAV buffers directly with C2PA-JUMBF-v2.1 SHA-256 provenance digests synced to Omega Hub.",
     status: "Open",
     created_at: "2 days ago",
   },
@@ -576,8 +579,8 @@ export const INITIAL_BROADCASTS: BroadcastMessage[] = [
   {
     id: "bc-1",
     target_app: "All Apps",
-    subject: "Welcome to ForgeOS Beta Testing Cohort v2.4",
-    content: "Welcome to the ForgeOS beta test network! You have access to our newest builds of ShareShop Pro and Lyria Studio. Please test edge cases, report UI latency, and try resetting your Stripe Sandbox subscriptions to verify test clocks.",
+    subject: "Welcome to ReForgeOS Omega Protocol v3.0.0-cleanroom",
+    content: "Welcome to the ReForgeOS contributor network! You have access to our newest builds of ShareShop Pro and Lyria Studio. Please verify C2PA export digests, test Omega Direct-Rail (canada-rtr) sessions, and use the Contributor Reset action when testing lifecycle transitions.",
     priority: "Feature Update",
     sent_at: "Feb 16, 2025 • 09:00 AM",
     recipients_count: 5,
@@ -592,8 +595,8 @@ export const INITIAL_BROADCASTS: BroadcastMessage[] = [
   {
     id: "bc-2",
     target_app: "ShareShop Pro",
-    subject: "ShareShop Pro: Stripe 3DS SCA Test Simulation Ready",
-    content: "Testers assigned to ShareShop Pro: We have deployed the new Stripe Sandbox SCA 3DS challenge simulator. Try using test card 4000 0027 6000 3184 to verify challenge flows.",
+    subject: "ShareShop Pro: Omega Direct-Rail & 50% Covenant Split Ready",
+    content: "Contributors assigned to ShareShop Pro: We have deployed Sovereign Direct-Rail (canada-rtr) HMAC checkout signing with automatic 50% People's Covenant Pool A/B/C allocation and C2PA record sync.",
     priority: "Sandbox Notice",
     sent_at: "Feb 17, 2025 • 10:30 AM",
     recipients_count: 4,

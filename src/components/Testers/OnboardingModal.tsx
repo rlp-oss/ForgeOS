@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { onboardTester } from "../../services/api";
-import { Tester } from "../../types";
+import { saveContributorToFirestore } from "../../services/firebase";
+import { Tester, ContributorRole } from "../../types";
+import { CONTRIBUTOR_ROLES, DEFAULT_CORRIDOR } from "../../utils/omega";
 import {
   UserPlus,
   Mail,
@@ -27,6 +29,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [contributorRole, setContributorRole] = useState<ContributorRole>("Developer");
   const [selectedApps, setSelectedApps] = useState<string[]>(["ShareShop Pro"]);
   const [initialTier, setInitialTier] = useState<"trialing" | "active" | "past_due">("trialing");
   const [notes, setNotes] = useState("");
@@ -63,9 +66,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         app_access_list: selectedApps,
         initial_tier: initialTier,
         notes: notes.trim(),
+        contributor_role: contributorRole,
+        corridor: DEFAULT_CORRIDOR,
       });
 
       if (res.success) {
+        saveContributorToFirestore(res.tester).catch((e) => console.warn("Firestore contributors sync skipped:", e));
         setSuccessInfo({
           message: res.message,
           email_dispatched: res.email_dispatched,
@@ -73,7 +79,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         onTesterAdded(res.tester);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || "Failed to onboard tester");
+      setError(err.response?.data?.error || err.message || "Failed to register contributor");
     } finally {
       setIsSubmitting(false);
     }
@@ -100,13 +106,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <span>Onboard New Beta Tester</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-mono">
-                  Auto Email Trigger
+                <span>Register Omega Contributor</span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 font-mono">
+                  contributors / {contributorRole}
                 </span>
               </h3>
               <p className="text-xs text-slate-400">
-                Registers tester, provisions Stripe Sandbox test clock, and triggers welcome credentials.
+                Registers contributor via Omega Hub (/api/v1/register-contributor) and provisions cohort credentials.
               </p>
             </div>
           </div>
@@ -138,10 +144,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               {/* Email payload preview */}
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-left font-mono text-xs text-slate-300 space-y-2 max-w-xl mx-auto">
                 <div className="flex justify-between text-slate-400 border-b border-slate-800 pb-2">
-                  <span className="flex items-center gap-1.5 text-blue-400">
-                    <Mail className="w-3.5 h-3.5" /> Dispatched Welcome Template
+                  <span className="flex items-center gap-1.5 text-teal-400">
+                    <Mail className="w-3.5 h-3.5" /> Omega Contributor Welcome
                   </span>
-                  <span>{successInfo.email_dispatched.variables.sandbox_id}</span>
+                  <span>{successInfo.email_dispatched.variables.contributor_id}</span>
                 </div>
                 <div>
                   <span className="text-slate-500">To: </span>
@@ -152,15 +158,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   <span className="text-emerald-400">{successInfo.email_dispatched.subject}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500">Apps Granted: </span>
-                  <span className="text-blue-300">
-                    {successInfo.email_dispatched.variables.apps.join(", ")}
+                  <span className="text-slate-500">Apps &amp; Role: </span>
+                  <span className="text-teal-300">
+                    {successInfo.email_dispatched.variables.apps.join(", ")} ({successInfo.email_dispatched.variables.contributor_role})
                   </span>
                 </div>
                 <div className="pt-2 text-[11px] text-slate-400">
-                  <span className="text-slate-500">Magic Access URL: </span>
-                  <span className="text-indigo-400 truncate block">
-                    {successInfo.email_dispatched.variables.login_url}
+                  <span className="text-slate-500">Corridor: </span>
+                  <span className="text-cyan-400 truncate block">
+                    {successInfo.email_dispatched.variables.corridor}
                   </span>
                 </div>
               </div>
@@ -241,19 +247,38 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Initial Stripe Sandbox Status
-                  </label>
-                  <select
-                    value={initialTier}
-                    onChange={(e) => setInitialTier(e.target.value as any)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 outline-none"
-                  >
-                    <option value="trialing">Trialing (14-Day Sandbox Clock)</option>
-                    <option value="active">Active (Stripe Test Pro Plan)</option>
-                    <option value="past_due">Past Due (Simulate Dunning Flow)</option>
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Contributor Role (Omega Hub)
+                    </label>
+                    <select
+                      value={contributorRole}
+                      onChange={(e) => setContributorRole(e.target.value as ContributorRole)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 outline-none focus:border-teal-500"
+                    >
+                      {CONTRIBUTOR_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Initial Direct-Rail Status
+                    </label>
+                    <select
+                      value={initialTier}
+                      onChange={(e) => setInitialTier(e.target.value as any)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 outline-none focus:border-teal-500"
+                    >
+                      <option value="trialing">Trialing (14-Day Cohort Window)</option>
+                      <option value="active">Active (Covenant Tier)</option>
+                      <option value="past_due">Past Due (Settlement Pending)</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div>
@@ -303,23 +328,23 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
                     <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 space-y-1.5">
                       <div className="text-[11px] font-bold text-slate-200 flex items-center gap-1">
-                        <Key className="w-3 h-3 text-amber-400" /> Your Beta Access Credentials:
+                        <Key className="w-3 h-3 text-amber-400" /> Contributor Cohort Credentials:
                       </div>
                       <div className="text-[10px] font-mono text-slate-400">
-                        Sandbox Tier: <span className="text-emerald-400 capitalize">{initialTier}</span>
+                        Role &amp; Tier: <span className="text-emerald-400">{contributorRole} / {initialTier}</span>
                       </div>
                       <div className="text-[10px] font-mono text-slate-400">
-                        Test Customer ID: <span className="text-cyan-400">cus_test_preview_sandbox</span>
+                        Contributor Collection: <span className="text-cyan-400">contributors</span>
                       </div>
                     </div>
 
                     <div className="p-2.5 bg-blue-950/30 border border-blue-900/40 rounded-lg text-[11px] text-blue-300">
-                      ⚡ Please report any UX feedback or bugs using the in-app Feedback Portal.
+                      Please report UX feedback or bugs using the in-app Feedback Portal.
                     </div>
                   </div>
 
                   <div className="pt-3 text-[10px] text-slate-500 text-center border-t border-slate-800/80">
-                    Template auto-rendered and dispatched via Axios /api/testers/onboard
+                    Relayed to Omega Hub /api/v1/register-contributor &amp; Firestore contributors collection
                   </div>
                 </div>
               </div>
@@ -331,7 +356,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         {!successInfo && (
           <div className="pt-4 border-t border-slate-800 flex justify-between items-center">
             <span className="text-[11px] text-slate-500 font-mono">
-              Secure environment handling (process.env.STRIPE_SECRET_KEY)
+              Omega Protocol v3.0.0-cleanroom • Rail: canada-rtr
             </span>
             <div className="flex gap-2">
               <button

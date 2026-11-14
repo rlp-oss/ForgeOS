@@ -1,14 +1,16 @@
 import axios, { AxiosInstance } from "axios";
 import {
   Tester,
+  ContributorRole,
   FeedbackItem,
   BroadcastMessage,
   OssRecommendation,
   GeneratedApp,
   EnhancedCodeResult,
   LicenseComplianceReport,
-  TestClockState,
-  SimulatedWebhook,
+  OmegaRailMetrics,
+  OmegaWebhookEvent,
+  OmegaCheckoutSessionResponse,
   FeedbackFixResult,
   MagicLinkResponse,
   MaintainerRoyalty,
@@ -18,7 +20,11 @@ import {
   WorkflowMemoryRecord,
   WorkflowBackupPayload,
   RollbackAuditResult,
+  AstScanResult,
+  ForgeSignoffRecord,
+  EngineAPIKeyStatus,
 } from "../types";
+import { resolveOmegaHubUrl, C2PAManifestRecord } from "../utils/omega";
 
 /**
  * Backend API Client using Axios
@@ -33,7 +39,7 @@ const api: AxiosInstance = axios.create({
 });
 
 // ==========================================
-// BETA TESTER ONBOARDING & ACCESS MANAGEMENT
+// CONTRIBUTOR ONBOARDING & ACCESS MANAGEMENT
 // ==========================================
 
 export async function getTesters(): Promise<Tester[]> {
@@ -44,6 +50,8 @@ export async function getTesters(): Promise<Tester[]> {
 export interface OnboardTesterPayload {
   name: string;
   email: string;
+  contributor_role?: ContributorRole;
+  corridor?: string;
   app_access_list: string[];
   initial_tier?: "active" | "trialing" | "past_due" | "canceled" | "incomplete";
   notes?: string;
@@ -52,8 +60,17 @@ export interface OnboardTesterPayload {
 
 export async function onboardTester(
   payload: OnboardTesterPayload
-): Promise<{ success: boolean; tester: Tester; email_dispatched: any; message: string }> {
-  const res = await api.post("/testers/onboard", payload);
+): Promise<{
+  success: boolean;
+  tester: Tester;
+  email_dispatched: any;
+  omega_registration?: any;
+  message: string;
+}> {
+  const res = await api.post("/testers/onboard", {
+    ...payload,
+    omega_url: resolveOmegaHubUrl(),
+  });
   return res.data;
 }
 
@@ -65,11 +82,14 @@ export async function updateTesterAccess(
   return res.data;
 }
 
-export async function resetStripeSandbox(
+export async function resetContributorSession(
   id: string,
   new_status: "active" | "trialing" | "past_due" | "canceled" | "incomplete" = "active"
-): Promise<{ success: boolean; tester: Tester; stripe_audit: any; message: string }> {
-  const res = await api.post(`/testers/${id}/reset-stripe`, { new_status });
+): Promise<{ success: boolean; tester: Tester; reset_audit: any; message: string }> {
+  const res = await api.post(`/omega/contributors/${id}/reset`, {
+    new_status,
+    omega_url: resolveOmegaHubUrl(),
+  });
   return res.data;
 }
 
@@ -134,7 +154,7 @@ export async function autoFixFeedbackCode(
   filename?: string
 ): Promise<FeedbackFixResult> {
   const res = await api.post<{ success: boolean; result: FeedbackFixResult }>(
-    "/gemini/feedback-to-code",
+    "/local-ai/feedback-to-code",
     { feedback_id, target_file_content, filename }
   );
   return res.data.result;
@@ -165,25 +185,61 @@ export async function getBroadcasts(): Promise<BroadcastMessage[]> {
 }
 
 // ==========================================
-// STRIPE TEST CLOCK & TELEMETRY
+// SOVEREIGN DIRECT-RAIL & OMEGA TELEMETRY
 // ==========================================
 
-export async function getStripeMetrics(): Promise<TestClockState> {
-  const res = await api.get<{ success: boolean; metrics: TestClockState }>("/stripe/metrics");
-  return res.data.metrics;
+export async function getOmegaTelemetry(): Promise<{
+  success: boolean;
+  metrics: OmegaRailMetrics;
+  webhooks: OmegaWebhookEvent[];
+}> {
+  const res = await api.get<{
+    success: boolean;
+    metrics: OmegaRailMetrics;
+    webhooks: OmegaWebhookEvent[];
+  }>("/omega/telemetry", {
+    params: { omega_url: resolveOmegaHubUrl() },
+  });
+  return { success: res.data.success, metrics: res.data.metrics, webhooks: res.data.webhooks };
 }
 
-export async function getSimulatedWebhooks(): Promise<SimulatedWebhook[]> {
-  const res = await api.get<{ success: boolean; webhooks: SimulatedWebhook[] }>("/stripe/webhooks");
-  return res.data.webhooks;
-}
-
-export async function advanceTestClock(
-  days: number = 7,
-  event_simulation?: string
-): Promise<{ success: boolean; days_advanced: number; simulated_time: string; new_events: SimulatedWebhook[]; message: string }> {
-  const res = await api.post("/stripe/advance-clock", { days, event_simulation });
+export async function createOmegaCheckoutSession(payload: {
+  plan: string;
+  target: string;
+  amount_cents: number;
+  email: string;
+  user_id: string;
+  corridor?: string;
+  return_url?: string;
+  cancel_url?: string;
+}): Promise<OmegaCheckoutSessionResponse> {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const res = await api.post<OmegaCheckoutSessionResponse>("/omega/checkout-session", {
+    ...payload,
+    return_url: payload.return_url || `${origin}/`,
+    cancel_url: payload.cancel_url || `${origin}/`,
+    omega_url: resolveOmegaHubUrl(),
+  });
   return res.data;
+}
+
+export async function simulateSignedOmegaWebhook(payload: {
+  session_id?: string;
+  plan?: string;
+  amount_cents: number;
+  email?: string;
+  user_id?: string;
+  corridor?: string;
+}): Promise<{ success: boolean; event?: OmegaWebhookEvent; webhook_record?: OmegaWebhookEvent; message: string }> {
+  const res = await api.post("/omega/webhook/test-dispatch", payload);
+  return res.data;
+}
+
+export async function getC2PARecords(): Promise<C2PAManifestRecord[]> {
+  const res = await api.get<{ success: boolean; records: C2PAManifestRecord[] }>(
+    "/fleet/forge-os/records"
+  );
+  return res.data.records;
 }
 
 // ==========================================
@@ -196,12 +252,12 @@ export async function scanLicenseCompliance(packages?: string[]): Promise<Licens
 }
 
 // ==========================================
-// GEMINI OPEN-SOURCE & APP BUILDER ENGINE
+// LOCAL DUAL-MODEL ENGINE (DEEPSEEK-R1 + LLAMA-3.2 @ 127.0.0.1:11434)
 // ==========================================
 
 export async function consultApp(prompt: string): Promise<AppConsultationPlan> {
   const res = await api.post<{ success: boolean; consultation: AppConsultationPlan }>(
-    "/gemini/consult-app",
+    "/local-ai/consult-app",
     { prompt }
   );
   return res.data.consultation;
@@ -212,7 +268,7 @@ export async function suggestOss(
   appType?: string
 ): Promise<OssRecommendation[]> {
   const res = await api.post<{ success: boolean; data: OssRecommendation[] }>(
-    "/gemini/suggest-oss",
+    "/local-ai/suggest-oss",
     { query, appType }
   );
   return res.data.data;
@@ -223,7 +279,7 @@ export async function buildApp(
   selected_oss: string[],
   target_platform?: string
 ): Promise<GeneratedApp> {
-  const res = await api.post<{ success: boolean; data: GeneratedApp }>("/gemini/build-app", {
+  const res = await api.post<{ success: boolean; data: GeneratedApp }>("/local-ai/build-app", {
     prompt,
     selected_oss,
     target_platform,
@@ -237,10 +293,70 @@ export async function enhanceOssCode(
   target_enhancements?: string
 ): Promise<EnhancedCodeResult> {
   const res = await api.post<{ success: boolean; data: EnhancedCodeResult }>(
-    "/gemini/enhance-oss-code",
+    "/local-ai/enhance-oss-code",
     { original_code, context, target_enhancements }
   );
   return res.data.data;
+}
+
+// ==========================================
+// FORGEOS AST QUARANTINE, SIGN-OFF & SDK COMPILER
+// ==========================================
+
+export async function scanAstCode(code: string, filename = "module.ts"): Promise<AstScanResult> {
+  const res = await api.post<{ success: boolean; scan: AstScanResult }>("/ast/scan", {
+    code,
+    filename,
+  });
+  return res.data.scan;
+}
+
+export async function remediateAstCode(code: string, filename = "module.ts"): Promise<AstScanResult> {
+  const res = await api.post<{ success: boolean; scan: AstScanResult }>("/ast/remediate", {
+    code,
+    filename,
+  });
+  return res.data.scan;
+}
+
+export async function submitForgeSignoff(payload: {
+  developerName: string;
+  developerEmail: string;
+  appId: string;
+  railAccountId: string;
+  srkKeyId: string;
+  srkPublicKeyJwk: string;
+  covenantAccepted: boolean;
+}): Promise<ForgeSignoffRecord> {
+  const res = await api.post<{ success: boolean; signoff: ForgeSignoffRecord }>(
+    "/forgeos/signoff",
+    payload
+  );
+  return res.data.signoff;
+}
+
+export async function validateRoyaltyKey(srkKeyId: string): Promise<{
+  success: boolean;
+  valid: boolean;
+  registeredInLedger: boolean;
+  curve: string;
+  signoff: ForgeSignoffRecord | null;
+}> {
+  const res = await api.post("/forgeos/validate-key", { srkKeyId });
+  return res.data;
+}
+
+export async function compileDeveloperSdk(payload: {
+  appId: string;
+  developerName: string;
+  railAccountId: string;
+  srkKeyId: string;
+}) {
+  const res = await api.post("/sdk/compile", {
+    ...payload,
+    omega_url: resolveOmegaHubUrl(),
+  });
+  return res.data;
 }
 
 export async function exportProjectBundle(
@@ -253,7 +369,7 @@ export async function exportProjectBundle(
 }
 
 // ==========================================
-// OPEN-SOURCE ROYALTIES & STRIPE CONNECT
+// 50% PEOPLE'S COVENANT ROYALTIES & DIRECT-RAIL
 // ==========================================
 
 export async function getRoyaltyLedger(): Promise<{
@@ -272,11 +388,11 @@ export async function getRoyaltyLedger(): Promise<{
 
 export async function allocateRoyaltyRevenue(
   revenue_amount_usd: number,
-  allocation_pct: number
-): Promise<{ success: boolean; message: string; maintainers: MaintainerRoyalty[] }> {
+  corridor?: string
+): Promise<{ success: boolean; message: string; maintainers: MaintainerRoyalty[]; split: any }> {
   const res = await api.post("/royalties/allocate-revenue", {
     revenue_amount_usd,
-    allocation_pct,
+    corridor,
   });
   return res.data;
 }
@@ -289,12 +405,12 @@ export async function verifyMaintainerGithub(
   return res.data;
 }
 
-export async function connectMaintainerStripe(
+export async function connectMaintainerDirectRail(
   id: string,
   country: string,
   tax_type: string
 ): Promise<{ success: boolean; message: string; maintainer: MaintainerRoyalty }> {
-  const res = await api.post(`/royalties/${id}/connect-stripe`, { country, tax_type });
+  const res = await api.post(`/royalties/${id}/connect-rail`, { country, tax_type });
   return res.data;
 }
 
@@ -382,7 +498,7 @@ export async function getAIEnginesStatus(): Promise<{
   success: boolean;
   total_engines: number;
   active_native_engines: number;
-  status: any;
+  status: EngineAPIKeyStatus;
 }> {
   const res = await api.get("/ai/engines/status");
   return res.data;
@@ -466,9 +582,3 @@ export async function synthesizeRealPromptSound(payload: {
 }
 
 export default api;
-
-
-
-
-
-

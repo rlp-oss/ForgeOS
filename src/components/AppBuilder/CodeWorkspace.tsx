@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { GeneratedApp } from "../../types";
+import { signDeliverableC2PA, syncRecordToOmegaHub, DEFAULT_CORRIDOR } from "../../utils/omega";
 import {
   FileCode,
   FileText,
@@ -16,6 +17,7 @@ interface CodeWorkspaceProps {
 export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({ app }) => {
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [c2paBadge, setC2paBadge] = useState<string | null>(null);
 
   const currentFile = app.files[activeFileIndex] || app.files[0];
 
@@ -27,8 +29,17 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({ app }) => {
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (currentFile) {
+      const signed = await signDeliverableC2PA({
+        title: `${app.appName}:${currentFile.filename}`,
+        deliverableType: currentFile.language || "source-code",
+        content: currentFile.content,
+        corridor: DEFAULT_CORRIDOR,
+      });
+      setC2paBadge(`C2PA SHA-256: ${signed.sha256.slice(0, 14)}...`);
+      syncRecordToOmegaHub(signed).catch(() => undefined);
+
       const blob = new Blob([currentFile.content], { type: "text/plain" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -119,7 +130,10 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({ app }) => {
           <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span>
           <span className="text-teal-400">AST Hardened Bundle Ready</span>
         </div>
-        <div>
+        <div className="flex items-center gap-3">
+          {c2paBadge && (
+            <span className="text-emerald-400 font-mono normal-case">{c2paBadge}</span>
+          )}
           <span>Lines: {currentFile?.content.split("\n").length || 0}</span>
         </div>
       </div>

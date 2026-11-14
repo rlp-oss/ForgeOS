@@ -1125,7 +1125,7 @@ export const MasterHarmonizerDemo: React.FC<{ app: GeneratedApp }> = ({ app }) =
   const [activeSystems, setActiveSystems] = useState([
     { name: "TypeScript AST Optimizer", status: "Active", latency: "0.8ms", color: "text-teal-400" },
     { name: "Tone.js WebAudio Signal Chain", status: "Online", latency: "1.2ms", color: "text-emerald-400" },
-    { name: "Stripe Sandbox Billing Ledger", status: "Synchronized", latency: "2.1ms", color: "text-blue-400" },
+    { name: "Omega Direct-Rail (canada-rtr) Ledger", status: "Synchronized", latency: "2.1ms", color: "text-blue-400" },
     { name: "Neural Reasoning & Binary Synthesis", status: "Active", latency: "3.4ms", color: "text-purple-400" },
   ]);
   const [logs, setLogs] = useState<string[]>([
@@ -1226,7 +1226,7 @@ export const ShareShopProDemo: React.FC = () => {
 
   const totalAmount = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
-  const handleSimulateStripePay = () => {
+  const handleSimulateDirectRailPay = () => {
     setIsProcessing(true);
     setTimeout(() => {
       setIsProcessing(false);
@@ -1242,10 +1242,10 @@ export const ShareShopProDemo: React.FC = () => {
           <div className="flex items-center gap-2">
             <h3 className="font-serif italic text-lg text-white">ShareShop Pro</h3>
             <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-400 font-mono border border-teal-500/20">
-              STRIPE SANDBOX
+              OMEGA DIRECT-RAIL
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 font-mono">Social Commerce & Instant Checkout Sandbox</p>
+          <p className="text-[11px] text-slate-500 font-mono">Social Commerce & Sovereign canada-rtr Preview</p>
         </div>
 
         <button
@@ -1288,7 +1288,7 @@ export const ShareShopProDemo: React.FC = () => {
           <div className="bg-[#0D0D0F] border border-subtle rounded-xl max-w-md w-full p-5 shadow-2xl">
             <div className="flex justify-between items-center pb-3 border-b border-subtle">
               <h4 className="font-serif italic text-sm text-white flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-teal-400" /> Stripe Sandbox Checkout
+                <CreditCard className="w-4 h-4 text-teal-400" /> Omega Direct-Rail Checkout
               </h4>
               <button
                 onClick={() => {
@@ -1306,9 +1306,9 @@ export const ShareShopProDemo: React.FC = () => {
                 <div className="w-12 h-12 bg-teal-500/10 text-teal-400 border border-teal-500/30 rounded-full flex items-center justify-center mx-auto mb-2 glow-teal-sm">
                   <Check className="w-6 h-6" />
                 </div>
-                <h5 className="font-serif italic text-white text-base">Sandbox Payment Captured</h5>
+                <h5 className="font-serif italic text-white text-base">Direct-Rail Settlement Captured</h5>
                 <p className="text-xs text-slate-400 mt-1 font-mono">
-                  Stripe Test Clock advanced. Tokenized charge of ${totalAmount.toFixed(2)} confirmed.
+                  canada-rtr settlement of ${totalAmount.toFixed(2)} confirmed (50% Ops • 35% Pool A • 7.5% Pool B • 7.5% Pool C).
                 </p>
                 <button
                   onClick={() => {
@@ -1348,10 +1348,10 @@ export const ShareShopProDemo: React.FC = () => {
 
                 <button
                   disabled={cart.length === 0 || isProcessing}
-                  onClick={handleSimulateStripePay}
+                  onClick={handleSimulateDirectRailPay}
                   className="w-full bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-black font-bold py-2 rounded text-xs flex items-center justify-center gap-1.5 cursor-pointer font-mono tracking-wider"
                 >
-                  {isProcessing ? "PROCESSING CHARGE..." : `PAY $${totalAmount.toFixed(2)} VIA STRIPE`}
+                  {isProcessing ? "SIGNING DIRECT-RAIL..." : `SETTLE $${totalAmount.toFixed(2)} VIA CANADA-RTR`}
                 </button>
               </div>
             )}
@@ -1372,13 +1372,13 @@ export const DynamicInteractiveSandbox: React.FC<{ app: GeneratedApp }> = ({ app
     { id: "3", title: "Stream Reactive Telemetry Node", status: "Processing", tag: "Real-time" },
   ]);
   const [newItemTitle, setNewItemTitle] = useState("");
-  const [activeTab, setActiveTab] = useState<"workspace" | "stripe" | "feedback">("workspace");
+  const [activeTab, setActiveTab] = useState<"workspace" | "direct-rail" | "feedback">("workspace");
   const [actionCounter, setActionCounter] = useState(14);
   const [lastActionStatus, setLastActionStatus] = useState<string>("Ready & synced");
 
   const [testClockDays, setTestClockDays] = useState(0);
-  const [isSimulatingStripe, setIsSimulatingStripe] = useState(false);
-  const [stripeStatus, setStripeStatus] = useState("Sandbox Subscription Active ($29/mo)");
+  const [isSimulatingRail, setIsSimulatingRail] = useState(false);
+  const [railStatus, setRailStatus] = useState("Omega Direct-Rail (canada-rtr) Ready");
 
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
@@ -1404,12 +1404,12 @@ export const DynamicInteractiveSandbox: React.FC<{ app: GeneratedApp }> = ({ app
     setLastActionStatus("Removed item from dynamic store");
   };
 
-  const handleAdvanceStripeClock = () => {
-    setIsSimulatingStripe(true);
+  const handleSimulateRailSettlement = () => {
+    setIsSimulatingRail(true);
     setTimeout(() => {
       setTestClockDays((d) => d + 30);
-      setStripeStatus("Stripe Sandbox Test Clock advanced 30 days. Renewal invoice captured.");
-      setIsSimulatingStripe(false);
+      setRailStatus("Direct-Rail settlement cycle verified (+30d). 50% Covenant Pool A/B/C split reconciled.");
+      setIsSimulatingRail(false);
       setActionCounter((c) => c + 1);
     }, 800);
   };
@@ -1448,13 +1448,13 @@ export const DynamicInteractiveSandbox: React.FC<{ app: GeneratedApp }> = ({ app
             Workspace
           </button>
           <button
-            onClick={() => setActiveTab("stripe")}
+            onClick={() => setActiveTab("direct-rail")}
             className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1 ${
-              activeTab === "stripe" ? "bg-teal-500 text-black font-bold" : "text-slate-400 hover:text-slate-200"
+              activeTab === "direct-rail" ? "bg-teal-500 text-black font-bold" : "text-slate-400 hover:text-slate-200"
             }`}
           >
             <CreditCard className="w-3 h-3" />
-            <span>Stripe Sandbox</span>
+            <span>Direct-Rail</span>
           </button>
           <button
             onClick={() => setActiveTab("feedback")}
@@ -1538,29 +1538,29 @@ export const DynamicInteractiveSandbox: React.FC<{ app: GeneratedApp }> = ({ app
         </div>
       )}
 
-      {activeTab === "stripe" && (
+      {activeTab === "direct-rail" && (
         <div className="p-4 bg-[#080809] border border-subtle rounded-xl space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <h4 className="text-xs font-bold text-white font-mono uppercase tracking-wider flex items-center gap-1.5">
                 <CreditCard className="w-4 h-4 text-teal-400" />
-                <span>Stripe Sandbox Simulation & Webhooks</span>
+                <span>Omega Direct-Rail (canada-rtr) &amp; Covenant Webhooks</span>
               </h4>
               <p className="text-[11px] text-slate-400 font-mono">
-                Simulate billing events, test clocks, and tokenized subscriptions.
+                {railStatus}
               </p>
             </div>
             <span className="text-xs font-mono text-teal-300 bg-teal-500/10 border border-teal-500/30 px-2.5 py-1 rounded-lg">
-              Test Clock: +{testClockDays} Days
+              Cycle: +{testClockDays} Days
             </span>
           </div>
 
           <button
-            onClick={handleAdvanceStripeClock}
-            disabled={isSimulatingStripe}
+            onClick={handleSimulateRailSettlement}
+            disabled={isSimulatingRail}
             className="w-full bg-teal-500 hover:bg-teal-400 text-black font-bold font-mono text-xs py-2.5 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer uppercase tracking-wider"
           >
-            {isSimulatingStripe ? "ADVANCING CLOCK..." : "ADVANCE STRIPE TEST CLOCK (+30 DAYS)"}
+            {isSimulatingRail ? "RECONCILING COVENANT SPLIT..." : "SIMULATE DIRECT-RAIL CYCLE (+30 DAYS)"}
           </button>
         </div>
       )}

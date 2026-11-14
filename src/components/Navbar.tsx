@@ -15,6 +15,7 @@ import {
   LogIn,
   LogOut,
   User,
+  Cpu,
 } from "lucide-react";
 import { NavigationTab, AuthUser } from "../types";
 
@@ -73,12 +74,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-2">
             <span className="font-serif italic text-xl tracking-wide text-white">ReForgeOS</span>
             <span className="text-[9px] uppercase font-mono tracking-widest px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-400 border border-teal-500/20">
-
-              v2.6 BETA
+              v3.0.0-cleanroom
             </span>
           </div>
           <p className="hidden sm:block text-[10px] text-slate-500 font-mono tracking-tight">
-            AUTONOMOUS SYNTHESIS & TESTER CONSOLE
+            FT-ETHIC-FORGEOS-2026 • H.U.M.A.N. FLEET
           </p>
         </div>
       </div>
@@ -96,6 +96,19 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <Code2 className="w-3.5 h-3.5" />
           <span>App & OSS Builder</span>
+        </button>
+
+        <button
+          id="tab-forge-ops-btn"
+          onClick={() => handleTab("forge-ops")}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs tracking-wide transition-all cursor-pointer font-medium ${
+            activeTab === "forge-ops"
+              ? "bg-teal-500/15 text-teal-300 border border-teal-500/30 glow-teal-sm"
+              : "text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent"
+          }`}
+        >
+          <Cpu className="w-3.5 h-3.5" />
+          <span>ForgeOS Engine</span>
         </button>
 
         <button
@@ -146,16 +159,16 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
 
         <button
-          id="tab-stripe-btn"
-          onClick={() => handleTab("stripe")}
+          id="tab-sovereign-rail-btn"
+          onClick={() => handleTab("sovereign-rail")}
           className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs tracking-wide transition-all cursor-pointer font-medium ${
-            activeTab === "stripe"
+            activeTab === "sovereign-rail"
               ? "bg-teal-500/15 text-teal-300 border border-teal-500/30 glow-teal-sm"
               : "text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent"
           }`}
         >
           <CreditCard className="w-3.5 h-3.5" />
-          <span>Stripe Sandbox</span>
+          <span>Sovereign Rail</span>
         </button>
 
         <button
@@ -192,10 +205,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             id="btn-open-multi-ai-studio"
             onClick={openMultiEngineModal}
             className="flex items-center gap-1.5 border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 text-xs font-mono font-medium px-3 py-1.5 rounded transition-all cursor-pointer"
-            title="Multi-AI Coding Engine Co-Production & Cross-Reference Studio"
+            title="Dual-Model Local Inference Studio (DeepSeek-R1 + Llama-3.2 @ 127.0.0.1:11434)"
           >
             <Users className="w-3.5 h-3.5 text-teal-400" />
-            <span className="hidden sm:inline">Multi-AI Studio</span>
+            <span className="hidden sm:inline">Local AI Studio</span>
           </button>
         )}
 

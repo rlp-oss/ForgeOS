@@ -25,26 +25,26 @@ const TEMPLATE_PRESETS = [
   {
     title: "Feature Update Drop",
     targetApp: "ShareShop Pro",
-    subject: "ShareShop Pro v2.5 Beta: Stripe Payment Element & Cart Hydration",
+    subject: "ShareShop Pro v3.0: Omega Direct-Rail (canada-rtr) & Cart Hydration",
     priority: "Feature Update" as const,
     content:
-      "Hi Testers! We just released a major update to ShareShop Pro. You can now test instant 1-click tokenized checkout via Stripe Elements and test persistent cart state across browser sessions. Please test with cards 4242 and report any edge cases in the Feedback Portal!",
+      "Hi Contributors! We just released a major update to ShareShop Pro. You can now test Sovereign Direct-Rail (canada-rtr) checkout with 50% People's Covenant split attribution and persistent cart state across browser sessions.",
   },
   {
-    title: "Urgent Test Clock Reset",
+    title: "Urgent Test Cycle",
     targetApp: "Lyria Studio",
     subject: "Lyria Studio: 48kHz WebAudio Stem Synthesis Beta Live",
     priority: "Urgent" as const,
     content:
-      "Attention Audio Testers: New WebAudio neural synthesizer modules and stem separation filters are ready for load testing in Lyria Studio. Try triggering chord presets and export high-resolution stems. We want to test latency on various browser audio drivers.",
+      "Attention Audio Contributors: New WebAudio neural synthesizer modules and stem separation filters are ready for load testing on standard silicon in Lyria Studio. Try triggering chord presets and exporting C2PA-signed manifests.",
   },
   {
-    title: "Stripe Sandbox Billing Notice",
+    title: "Direct-Rail Covenant Notice",
     targetApp: "All Apps",
-    subject: "Beta Sandbox Alert: Simulated Dunning & Retry Webhooks",
+    subject: "Omega Protocol Alert: Direct-Rail Webhooks & Session Resets",
     priority: "Sandbox Notice" as const,
     content:
-      "Notice for all active beta cohorts: We are simulating Stripe invoice renewal retries and 3DS authentication. If your account shows Past Due in the console, you can test our automated email recovery flow or click 'Reset Stripe Sandbox' to refresh.",
+      "Notice for all active contributor cohorts ($FOOD, $MED, $CREW, Developer): We are validating omega.payment.completed HMAC webhooks and 50% Covenant splits. If your session shows Past Due, click 'Reset Session' in the Contributor Console.",
   },
 ];
 
@@ -119,7 +119,7 @@ export const BroadcastCenter: React.FC<BroadcastCenterProps> = ({
             <h2 className="text-lg font-bold text-white">Targeted Broadcast Communication Hub</h2>
           </div>
           <p className="text-xs text-slate-400 mt-1 max-w-xl">
-            Dispatch announcements, beta update notes, and Stripe Sandbox testing instructions to all testers currently assigned to a specific app.
+            Dispatch announcements, beta update notes, and Omega Direct-Rail (canada-rtr) testing instructions to all contributors currently assigned to a specific app.
           </p>
         </div>
 
@@ -201,7 +201,7 @@ export const BroadcastCenter: React.FC<BroadcastCenterProps> = ({
                     <option value="Normal">Normal Announcement</option>
                     <option value="Feature Update">Feature Update Drop</option>
                     <option value="Urgent">Urgent Beta Alert</option>
-                    <option value="Sandbox Notice">Stripe Sandbox Notice</option>
+                    <option value="Sandbox Notice">Direct-Rail / Covenant Notice</option>
                   </select>
                 </div>
               </div>
@@ -216,7 +216,7 @@ export const BroadcastCenter: React.FC<BroadcastCenterProps> = ({
                   required
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. ShareShop Pro v2.5 Beta: Stripe 3DS & Live Inventory Ready"
+                  placeholder="e.g. ShareShop Pro v3.0: Omega Direct-Rail & C2PA Records Ready"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-blue-500 outline-none"
                 />
               </div>

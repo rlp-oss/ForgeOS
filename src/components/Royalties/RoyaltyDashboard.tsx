@@ -25,10 +25,11 @@ import {
   getRoyaltyLedger,
   allocateRoyaltyRevenue,
   verifyMaintainerGithub,
-  connectMaintainerStripe,
+  connectMaintainerDirectRail,
   dispatchMaintainerPayout,
   addRoyaltyPackage,
 } from "../../services/api";
+import { computeCovenantSplit, DEFAULT_CORRIDOR, DIRECT_RAIL_ID } from "../../utils/omega";
 
 export const RoyaltyDashboard: React.FC = () => {
   const [poolSummary, setPoolSummary] = useState<RoyaltyPoolSummary | null>(null);
@@ -48,7 +49,7 @@ export const RoyaltyDashboard: React.FC = () => {
   // Revenue Allocation modal
   const [isAllocateOpen, setIsAllocateOpen] = useState(false);
   const [revenueInput, setRevenueInput] = useState<number>(500);
-  const [allocationPctInput, setAllocationPctInput] = useState<number>(10);
+  const [corridorInput, setCorridorInput] = useState<string>(DEFAULT_CORRIDOR);
 
   // Add Package modal
   const [isAddPkgOpen, setIsAddPkgOpen] = useState(false);
@@ -87,7 +88,7 @@ export const RoyaltyDashboard: React.FC = () => {
     setSelectedMaintainer(m);
     setSimulatedGithubUser(m.github_verified_user || m.repo_owner);
     setSelectedCountry(m.payout_country || "US");
-    if (m.stripe_connect_account_id) {
+    if (m.rail_account_id) {
       setClaimStep(3);
     } else if (m.github_verified_user) {
       setClaimStep(2);
@@ -113,11 +114,11 @@ export const RoyaltyDashboard: React.FC = () => {
     }
   };
 
-  const handleConnectStripe = async () => {
+  const handleConnectRail = async () => {
     if (!selectedMaintainer) return;
     setIsProcessing(true);
     try {
-      const res = await connectMaintainerStripe(
+      const res = await connectMaintainerDirectRail(
         selectedMaintainer.id,
         selectedCountry,
         selectedCountry === "US" ? "W-9" : "W-8BEN"
@@ -128,7 +129,7 @@ export const RoyaltyDashboard: React.FC = () => {
       fetchData();
       setTimeout(() => setActionNotice(null), 4000);
     } catch (err: any) {
-      alert("Stripe Connect onboarding failed: " + err.message);
+      alert("Direct-Rail onboarding failed: " + err.message);
     } finally {
       setIsProcessing(false);
     }
@@ -156,7 +157,7 @@ export const RoyaltyDashboard: React.FC = () => {
     e.preventDefault();
     setIsProcessing(true);
     try {
-      const res = await allocateRoyaltyRevenue(revenueInput, allocationPctInput);
+      const res = await allocateRoyaltyRevenue(revenueInput, corridorInput);
       setActionNotice(res.message);
       setIsAllocateOpen(false);
       fetchData();
@@ -204,11 +205,11 @@ export const RoyaltyDashboard: React.FC = () => {
               <Coins className="w-5 h-5" />
             </span>
             <h1 className="text-xl font-serif font-bold text-white tracking-tight">
-              Open-Source Creator Royalty & Stripe Connect Engine
+              50% People&apos;s Covenant &amp; Sovereign Direct-Rail Royalties
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-            Automatically route 10% of subscription revenue to the open-source authors powering your synthesized applications. Maintainers authenticate ownership via GitHub OAuth and receive instant bank payouts via Stripe Connect Express.
+            Enforces the exact 50% People&apos;s Covenant split: 50% Infrastructure &amp; Ops and 50% Society Covenant Fund (70% Pool A Creators / 15% Pool B Stewards &amp; Commons / 15% Pool C $FOOD &amp; $MED) settled over Sovereign Direct-Rail ({DIRECT_RAIL_ID}).
           </p>
         </div>
 
@@ -244,53 +245,53 @@ export const RoyaltyDashboard: React.FC = () => {
         <div className="bg-[#0F0F12] border border-subtle p-4 rounded-xl">
           <div className="text-[10px] uppercase font-mono text-slate-500 tracking-wider flex items-center gap-1.5">
             <Coins className="w-3.5 h-3.5 text-teal-400" />
-            <span>Total Sustenance Allocated</span>
+            <span>50% Society Covenant Fund</span>
           </div>
           <div className="mt-2 text-2xl font-serif font-bold text-teal-400">
-            ${poolSummary?.total_royalty_allocated_usd || 392.70}
+            ${(poolSummary?.society_covenant_fund_usd ?? 392.65).toFixed(2)}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            {poolSummary?.allocation_percentage || 10}% cut from ${poolSummary?.total_revenue_processed_usd || 3927}.00 subscriber gross
+            50% of ${(poolSummary?.total_revenue_processed_usd ?? 785.3).toFixed(2)} gross (50% Ops: ${(poolSummary?.ops_allocation_usd ?? 392.65).toFixed(2)})
           </p>
         </div>
 
         <div className="bg-[#0F0F12] border border-subtle p-4 rounded-xl">
           <div className="text-[10px] uppercase font-mono text-slate-500 tracking-wider flex items-center gap-1.5">
             <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Dispatched to Maintainers</span>
+            <span>Pool A Creators (35% Gross)</span>
           </div>
           <div className="mt-2 text-2xl font-serif font-bold text-white">
-            ${poolSummary?.total_royalty_paid_usd || 50.00}
+            ${(poolSummary?.pool_a_creators_usd ?? 274.86).toFixed(2)}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Transferred via Stripe Express rails
+            Paid: ${(poolSummary?.total_royalty_paid_usd ?? 50).toFixed(2)} via {DIRECT_RAIL_ID}
           </p>
         </div>
 
         <div className="bg-[#0F0F12] border border-subtle p-4 rounded-xl">
           <div className="text-[10px] uppercase font-mono text-slate-500 tracking-wider flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5 text-amber-400" />
-            <span>Pending Escrow Accrual</span>
+            <span>Pool B &amp; Pool C ($FOOD/$MED)</span>
           </div>
           <div className="mt-2 text-2xl font-serif font-bold text-amber-400">
-            ${poolSummary?.pending_escrow_usd || 342.70}
+            ${((poolSummary?.pool_b_stewards_usd ?? 58.9) + (poolSummary?.pool_c_humanitarian_usd ?? 58.9)).toFixed(2)}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Awaiting creator claim & bank verification
+            7.5% Stewards (${(poolSummary?.pool_b_stewards_usd ?? 58.9).toFixed(2)}) + 7.5% Aid (${(poolSummary?.pool_c_humanitarian_usd ?? 58.9).toFixed(2)})
           </p>
         </div>
 
         <div className="bg-[#0F0F12] border border-subtle p-4 rounded-xl">
           <div className="text-[10px] uppercase font-mono text-slate-500 tracking-wider flex items-center gap-1.5">
             <FileCheck className="w-3.5 h-3.5 text-teal-400" />
-            <span>Tax Shield (W-9 / W-8BEN)</span>
+            <span>Direct-Rail &amp; Tax Shield</span>
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-teal-300 font-mono font-bold">
             <ShieldCheck className="w-4 h-4 text-teal-400" />
-            <span>100% STRIPE MANAGED</span>
+            <span>{DIRECT_RAIL_ID.toUpperCase()} SOVEREIGN RAIL</span>
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Zero 1099-NEC platform liability
+            Escrow Pending: ${(poolSummary?.pending_escrow_usd ?? 342.65).toFixed(2)}
           </p>
         </div>
       </div>
@@ -462,17 +463,17 @@ export const RoyaltyDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Stripe Connect Transfer Ledger */}
+      {/* Sovereign Direct-Rail Transfer Ledger */}
       <div className="bg-[#0F0F12] border border-subtle rounded-xl p-5">
         <div className="flex items-center justify-between pb-3 border-b border-subtle mb-4">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-teal-400" />
             <h2 className="text-sm font-semibold text-white">
-              Stripe Connect Transfer Audit Trail
+              Sovereign Direct-Rail Transfer Audit Trail
             </h2>
           </div>
           <span className="text-[10px] font-mono text-slate-500">
-            IRS 1099-NEC Offloaded to Stripe
+            Rail: {DIRECT_RAIL_ID} • C2PA Verified
           </span>
         </div>
 
@@ -497,7 +498,7 @@ export const RoyaltyDashboard: React.FC = () => {
                 {transactions.map((tx) => (
                   <tr key={tx.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="py-3 font-mono text-teal-400 font-medium">
-                      {tx.stripe_transfer_id}
+                      {tx.rail_transfer_id}
                     </td>
                     <td className="py-3">
                       <div className="font-semibold text-white">{tx.package_name}</div>
@@ -537,7 +538,7 @@ export const RoyaltyDashboard: React.FC = () => {
                 </span>
                 <div>
                   <h3 className="font-serif font-bold text-base text-white">
-                    Maintainer Royalty Claim & Stripe Connect
+                    Maintainer Royalty Claim &amp; Direct-Rail Onboarding
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     Repository: {selectedMaintainer.repo_owner}/{selectedMaintainer.package_name}
@@ -570,7 +571,7 @@ export const RoyaltyDashboard: React.FC = () => {
                     : "bg-[#08080A] border-subtle text-slate-500"
                 }`}
               >
-                2. Stripe Connect
+                2. Direct-Rail ({DIRECT_RAIL_ID})
               </div>
               <div
                 className={`p-2 rounded border ${
@@ -579,7 +580,7 @@ export const RoyaltyDashboard: React.FC = () => {
                     : "bg-[#08080A] border-subtle text-slate-500"
                 }`}
               >
-                3. Bank Payout
+                3. Rail Payout
               </div>
             </div>
 
@@ -645,7 +646,7 @@ export const RoyaltyDashboard: React.FC = () => {
               </div>
             )}
 
-            {/* Step 2: Stripe Connect Express Onboarding */}
+            {/* Step 2: Sovereign Direct-Rail (canada-rtr) Onboarding */}
             {claimStep === 2 && (
               <div className="space-y-4">
                 <div className="p-3 bg-teal-500/10 border border-teal-500/30 rounded text-xs text-teal-300 flex items-center gap-2">
@@ -678,10 +679,10 @@ export const RoyaltyDashboard: React.FC = () => {
                   <div className="p-3 bg-[#08080A] border border-subtle rounded text-xs space-y-1.5">
                     <div className="font-semibold text-slate-200 flex items-center gap-1">
                       <ShieldCheck className="w-3.5 h-3.5 text-teal-400" />
-                      <span>Stripe Connect Express Compliance Guarantee</span>
+                      <span>Sovereign Direct-Rail Compliance Guarantee</span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Stripe securely handles bank routing, identity verification (KYC), currency conversion, and IRS 1099-NEC / W-8BEN filings directly with the creator.
+                      Omega Direct-Rail ({DIRECT_RAIL_ID}) handles settlement routing, creator verification, and W-9 / W-8BEN compliance directly under the 50% People&apos;s Covenant.
                     </p>
                   </div>
                 </div>
@@ -694,25 +695,25 @@ export const RoyaltyDashboard: React.FC = () => {
                     Back
                   </button>
                   <button
-                    id="btn-connect-stripe-express"
-                    onClick={handleConnectStripe}
+                    id="btn-connect-direct-rail"
+                    onClick={handleConnectRail}
                     disabled={isProcessing}
                     className="px-4 py-2 bg-teal-500 hover:bg-teal-400 text-black font-bold rounded text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Building2 className="w-4 h-4" />
-                    <span>{isProcessing ? "Onboarding..." : "Launch Stripe Express Onboarding"}</span>
+                    <span>{isProcessing ? "Onboarding..." : "Link Direct-Rail Account"}</span>
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Step 3: Dispatch Bank Transfer */}
+            {/* Step 3: Dispatch Direct-Rail Transfer */}
             {claimStep === 3 && (
               <div className="space-y-4">
                 <div className="p-3.5 bg-[#08080A] border border-subtle rounded space-y-2 text-xs font-mono">
                   <div className="flex justify-between text-slate-400">
-                    <span>Connected Stripe Account:</span>
-                    <span className="text-teal-400 font-bold">{selectedMaintainer.stripe_connect_account_id}</span>
+                    <span>Connected Direct-Rail Account:</span>
+                    <span className="text-teal-400 font-bold">{selectedMaintainer.rail_account_id}</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
                     <span>Tax Status:</span>
@@ -728,10 +729,10 @@ export const RoyaltyDashboard: React.FC = () => {
 
                 <div className="p-3 bg-teal-500/5 border border-teal-500/20 rounded text-xs text-slate-300 space-y-1">
                   <div className="font-semibold text-teal-400 flex items-center gap-1 text-[11px]">
-                    <DollarSign className="w-3.5 h-3.5" /> Instant Bank Payout:
+                    <DollarSign className="w-3.5 h-3.5" /> Instant Direct-Rail Payout:
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Triggering this will execute <code>stripe.transfers.create</code> and deposit funds into the creator's connected bank account.
+                    Triggering this dispatches settlement via Sovereign Direct-Rail ({DIRECT_RAIL_ID}) to the verified maintainer account.
                   </p>
                 </div>
 
@@ -767,10 +768,10 @@ export const RoyaltyDashboard: React.FC = () => {
                 </div>
                 <div>
                   <h4 className="font-serif font-bold text-lg text-white">
-                    Payout Transfer Succeeded!
+                    Direct-Rail Payout Succeeded!
                   </h4>
                   <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                    The open-source creator has been credited via Stripe Connect Express. A receipt and transfer confirmation have been logged.
+                    The open-source creator has been credited via Sovereign Direct-Rail ({DIRECT_RAIL_ID}). A transfer receipt has been logged.
                   </p>
                 </div>
 
@@ -805,7 +806,7 @@ export const RoyaltyDashboard: React.FC = () => {
             <form onSubmit={handleExecuteRevenueAllocation} className="space-y-4 text-xs">
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  Gross Subscription Revenue ($ USD)
+                  Gross Revenue ($ USD)
                 </label>
                 <input
                   id="input-revenue-gross"
@@ -820,28 +821,40 @@ export const RoyaltyDashboard: React.FC = () => {
 
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  Open-Source Revenue Cut (% Share)
+                  Pool C Humanitarian Corridor
                 </label>
                 <input
-                  id="input-allocation-pct"
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={allocationPctInput}
-                  onChange={(e) => setAllocationPctInput(Number(e.target.value))}
+                  type="text"
+                  value={corridorInput}
+                  onChange={(e) => setCorridorInput(e.target.value)}
                   className="w-full bg-[#08080A] border border-subtle rounded p-2.5 text-slate-200 outline-none focus:border-teal-500 font-mono"
                 />
               </div>
 
-              <div className="p-3 bg-[#08080A] rounded border border-subtle font-mono space-y-1">
-                <div className="text-slate-400">Total Addition to Royalty Pool:</div>
-                <div className="text-teal-400 text-lg font-bold">
-                  +${((revenueInput * allocationPctInput) / 100).toFixed(2)} USD
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Distributed across {maintainers.length} authors based on dependency weights.
-                </div>
-              </div>
+              {(() => {
+                const preview = computeCovenantSplit(revenueInput);
+                return (
+                  <div className="p-3 bg-[#08080A] rounded border border-subtle font-mono space-y-1">
+                    <div className="text-slate-400 text-[10px] uppercase">50% People&apos;s Covenant Breakdown:</div>
+                    <div className="flex justify-between text-slate-300">
+                      <span>50% Infrastructure &amp; Ops:</span>
+                      <span>${preview.opsUsd.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-teal-400 font-bold">
+                      <span>35% Pool A Creators (70% of Fund):</span>
+                      <span>+${preview.poolACreatorsUsd.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-cyan-300">
+                      <span>7.5% Pool B Stewards &amp; Commons:</span>
+                      <span>+${preview.poolBStewardsUsd.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-amber-300">
+                      <span>7.5% Pool C ({corridorInput}):</span>
+                      <span>+${preview.poolCHumanitarianUsd.toFixed(2)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

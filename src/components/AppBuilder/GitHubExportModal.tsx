@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { GeneratedApp, GitHubExportConfig } from "../../types";
+import { GeneratedApp } from "../../types";
+import { signDeliverableC2PA, syncRecordToOmegaHub, DEFAULT_CORRIDOR, COMPUTE_PARITY_NOTE } from "../../utils/omega";
 import {
   Github,
   Download,
@@ -34,34 +35,66 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "-")
   );
-  const [isPrivate, setIsPrivate] = useState(false);
   const [includeDockerfile, setIncludeDockerfile] = useState(true);
   const [includeGitHubActions, setIncludeGitHubActions] = useState(true);
   const [includeNotice, setIncludeNotice] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [copiedZip, setCopiedZip] = useState(false);
+  const [c2paDigest, setC2paDigest] = useState<string | null>(null);
+  const [c2paSyncStatus, setC2paSyncStatus] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleExport = (e: React.FormEvent) => {
+  const handleExport = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsExporting(true);
-    setTimeout(() => {
-      setIsExporting(false);
+    try {
+      const payloadText = JSON.stringify({
+        name: repoName,
+        summary: currentApp.summary,
+        files: currentApp.files,
+      });
+      const signed = await signDeliverableC2PA({
+        title: repoName,
+        deliverableType: "repository-export",
+        content: payloadText,
+        corridor: DEFAULT_CORRIDOR,
+      });
+      setC2paDigest(signed.sha256);
+      const syncRes = await syncRecordToOmegaHub(signed);
+      setC2paSyncStatus(syncRes.synced ? "Synced to Omega Hub" : "Signed & Queued Locally");
       setExportSuccess(true);
-    }, 1200);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  const handleDownloadZip = () => {
-    // Generate a downloadable JSON archive representation of files
-    const manifest = {
+  const handleDownloadZip = async () => {
+    const payloadText = JSON.stringify({
       name: repoName,
-      version: "1.0.0",
+      version: "3.0.0",
       description: currentApp.summary,
       files: currentApp.files,
+    });
+    const signed = await signDeliverableC2PA({
+      title: repoName,
+      deliverableType: "c2pa-manifest-bundle",
+      content: payloadText,
+      corridor: DEFAULT_CORRIDOR,
+    });
+    setC2paDigest(signed.sha256);
+    syncRecordToOmegaHub(signed).catch(() => undefined);
+
+    const manifest = {
+      name: repoName,
+      version: "3.0.0",
+      description: currentApp.summary,
+      c2pa_provenance: signed,
+      compute_note: COMPUTE_PARITY_NOTE,
+      files: currentApp.files,
       dockerfile: includeDockerfile
-        ? `FROM node:20-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm install\nCOPY . .\nRUN npm run build\nEXPOSE 3000\nCMD ["node", "dist/server.cjs"]`
+        ? `FROM node:22-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm install\nCOPY . .\nRUN npm run build\nEXPOSE 3000\nCMD ["node", "server.ts"]`
         : null,
       github_actions_workflow: includeGitHubActions
         ? `name: Cloud Run Deploy\non:\n  push:\n    branches: [main]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm install && npm run build`
@@ -74,10 +107,11 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${repoName}-project-manifest.json`;
+    link.download = `${repoName}-c2pa-manifest.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     setCopiedZip(true);
     setTimeout(() => setCopiedZip(false), 2000);
   };
@@ -125,16 +159,21 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
               </div>
 
               <div className="p-3 bg-[#08080B] border border-subtle rounded-xl text-left text-xs font-mono space-y-2 text-slate-300">
-                <div className="text-teal-400 font-bold">✨ Generated CI/CD & Deploy Files:</div>
+                <div className="text-teal-400 font-bold">✨ C2PA-JUMBF-v2.1 &amp; Cloud Run Ready:</div>
                 <div className="flex items-center gap-2 text-slate-400">
                   <span>✓</span> <code>.github/workflows/deploy.yml</code> (Google Cloud Run automated deploy)
                 </div>
                 <div className="flex items-center gap-2 text-slate-400">
-                  <span>✓</span> <code>Dockerfile</code> (Hardened Port 3000 Alpine Node-20 container)
+                  <span>✓</span> <code>Dockerfile</code> (Hardened Port 3000 Alpine Node-22 container)
                 </div>
                 <div className="flex items-center gap-2 text-slate-400">
-                  <span>✓</span> <code>NOTICE.txt</code> (Automated OSS attribution & royalty manifest)
+                  <span>✓</span> <code>NOTICE.txt</code> (OSPO attribution + EU-AI-ACT-ART-50-53 manifest)
                 </div>
+                {c2paDigest && (
+                  <div className="pt-1 border-t border-subtle text-[10px] text-emerald-300 break-all">
+                    SHA-256: {c2paDigest} ({c2paSyncStatus})
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-center gap-3 pt-2">

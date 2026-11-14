@@ -410,7 +410,7 @@ export const DatabaseDriveModal: React.FC<DatabaseDriveModalProps> = ({
                     {firestoreCounts.testers} <span className="text-xs font-normal text-slate-500">docs</span>
                   </div>
                   <p className="text-[11px] text-slate-400 font-sans">
-                    Beta testers, access tiers & Stripe sandbox states
+                    Contributors ($FOOD/$MED/$CREW/Developer), access tiers &amp; Direct-Rail states
                   </p>
                 </div>
 
@@ -633,18 +633,16 @@ export const DatabaseDriveModal: React.FC<DatabaseDriveModalProps> = ({
               <div className="p-4 rounded-xl bg-[#141418] border border-subtle space-y-3">
                 <div className="flex items-center gap-2 text-teal-400 font-bold text-xs font-mono">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Firestore Security Rules (firestore.rules)</span>
+                  <span>Hardened ABAC Security Rules (firestore.rules)</span>
                 </div>
                 <pre className="p-3 bg-[#0A0A0C] border border-subtle rounded-lg text-[11px] font-mono text-slate-300 overflow-x-auto">
 {`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /testers/{testerId} { allow read, write: if true; }
-    match /feedback/{feedbackId} { allow read, write: if true; }
-    match /broadcasts/{broadcastId} { allow read, write: if true; }
-    match /workflows/{workflowId} { allow read, write: if true; }
-    match /royalties/{royaltyId} { allow read, write: if true; }
-    match /{document=**} { allow read, write: if true; }
+    // Default-deny catch-all, email_verified == true, ownerUid == request.auth.uid
+    // Bounded arrays (size() <= 10), hasAll/hasOnly schemas, request.time audit timestamps
+    match /test/connection { allow get: if isSignedIn(); }
+    match /{document=**} { allow read, write: if false; }
   }
 }`}
                 </pre>
@@ -656,7 +654,7 @@ service cloud.firestore {
                   <span>Firebase Blueprint (firebase-blueprint.json)</span>
                 </div>
                 <p className="text-xs text-slate-400 font-sans">
-                  Entities registered: <code className="text-teal-300">testers</code>, <code className="text-teal-300">feedback</code>, <code className="text-teal-300">broadcasts</code>, <code className="text-teal-300">workflows</code>, <code className="text-teal-300">royalties</code>.
+                  Entities registered: <code className="text-teal-300">testers</code>, <code className="text-teal-300">contributors</code>, <code className="text-teal-300">feedback</code>, <code className="text-teal-300">broadcasts</code>, <code className="text-teal-300">workflows</code>, <code className="text-teal-300">royalties</code>, <code className="text-teal-300">forge_signoffs</code>, <code className="text-teal-300">ast_quarantines</code>, <code className="text-teal-300">c2pa_manifests</code>.
                 </p>
               </div>
             </div>

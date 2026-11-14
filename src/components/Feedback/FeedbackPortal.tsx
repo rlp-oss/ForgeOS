@@ -403,7 +403,7 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
               <div className="p-8 text-center space-y-3">
                 <div className="w-8 h-8 border-2 border-teal-400 border-t-transparent rounded-full animate-spin mx-auto" />
                 <p className="text-xs text-slate-400 font-mono">
-                  Synthesizing AST Code Patch with Gemini Neural Engine...
+                  Synthesizing AST Code Patch with DeepSeek-R1 Cleanroom Engine...
                 </p>
               </div>
             )}

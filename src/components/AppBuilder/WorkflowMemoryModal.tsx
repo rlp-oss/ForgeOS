@@ -685,7 +685,7 @@ export const WorkflowMemoryModal: React.FC<WorkflowMemoryModalProps> = ({
                   required
                   value={backupMilestoneName}
                   onChange={(e) => setBackupMilestoneName(e.target.value)}
-                  placeholder="e.g., Preset Acoustical Timbre Tuning, Stripe Webhook Refactor"
+                  placeholder="e.g., Preset Acoustical Timbre Tuning, Omega Direct-Rail Webhook Refactor"
                   className="w-full bg-[#18181d] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-400"
                 />
               </div>

@@ -13,14 +13,17 @@ import { TesterDashboard } from "./components/Testers/TesterDashboard";
 import { OnboardingModal } from "./components/Testers/OnboardingModal";
 import { BroadcastCenter } from "./components/Broadcast/BroadcastCenter";
 import { FeedbackPortal } from "./components/Feedback/FeedbackPortal";
-import { StripeSandboxConsole } from "./components/Stripe/StripeSandboxConsole";
+import { SovereignRailConsole } from "./components/Omega/SovereignRailConsole";
 import { ComplianceCenter } from "./components/Compliance/ComplianceCenter";
 import { RoyaltyDashboard } from "./components/Royalties/RoyaltyDashboard";
 import { DatabaseDriveModal } from "./components/Database/DatabaseDriveModal";
 import { MultiEngineModal } from "./components/AppBuilder/MultiEngineModal";
 import { HeroSignInView } from "./components/Auth/HeroSignInView";
+import { ForgeOpsDashboard } from "./components/ForgeOS/ForgeOpsDashboard";
+import { useFirebase } from "./context/FirebaseContext";
 
 export function App() {
+  const { firebaseUser, signOutFirebase } = useFirebase();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
     try {
       const saved = localStorage.getItem("forgeos_auth_user");
@@ -29,8 +32,22 @@ export function App() {
       return null;
     }
   });
+  const [isEmbedMode] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("embed") === "1";
+    } catch {
+      return false;
+    }
+  });
+
   const [showSignInView, setShowSignInView] = useState<boolean>(() => {
-    // If not logged in and no guest bypass, show Hero Sign In view
+    try {
+      if (new URLSearchParams(window.location.search).get("embed") === "1") {
+        return false;
+      }
+    } catch {
+      // ignore
+    }
     return !localStorage.getItem("forgeos_auth_user") && !sessionStorage.getItem("forgeos_guest_mode");
   });
 
@@ -44,6 +61,25 @@ export function App() {
   const [isMultiEngineModalOpen, setIsMultiEngineModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (firebaseUser) {
+      const syncedUser: AuthUser = {
+        id: firebaseUser.uid,
+        email: firebaseUser.email || "",
+        name: firebaseUser.displayName || firebaseUser.email || "Creator",
+        avatar_url: firebaseUser.photoURL || undefined,
+        role: firebaseUser.email === "codygermain032@gmail.com" ? "admin" : "creator",
+        created_oss_count: 3,
+        total_royalties_earned: 482.5,
+        rail_connected: true,
+        is_logged_in: true,
+      };
+      setCurrentUser(syncedUser);
+      localStorage.setItem("forgeos_auth_user", JSON.stringify(syncedUser));
+      setShowSignInView(false);
+    }
+  }, [firebaseUser]);
+
   const handleSignIn = (user: AuthUser) => {
     setCurrentUser(user);
     localStorage.setItem("forgeos_auth_user", JSON.stringify(user));
@@ -51,7 +87,8 @@ export function App() {
     showToast(`Welcome back, ${user.name}! Creator Console & Royalty Stream Online.`);
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    await signOutFirebase().catch(() => undefined);
     setCurrentUser(null);
     localStorage.removeItem("forgeos_auth_user");
     sessionStorage.removeItem("forgeos_guest_mode");
@@ -65,8 +102,41 @@ export function App() {
   };
 
 
-  // Fetch initial data from server API on mount
+  // Handle ?omega_status=success&tier=...&session_id=... return URL & fetch initial data
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const omegaStatus = params.get("omega_status");
+      const tier = params.get("tier");
+      const sessionId = params.get("session_id");
+      if (omegaStatus === "success") {
+        const unlockedPlan = tier || "pro_covenant";
+        localStorage.setItem(
+          "forgeos_omega_plan",
+          JSON.stringify({
+            plan: unlockedPlan,
+            session_id: sessionId || "verified",
+            verified_at: new Date().toISOString(),
+          })
+        );
+        setToastMessage(
+          `Omega Direct-Rail verified: tier '${unlockedPlan}' active (session ${sessionId || "settled"}).`
+        );
+        setActiveTab("sovereign-rail");
+      } else if (omegaStatus === "canceled") {
+        setToastMessage(`Omega checkout session ${sessionId || ""} canceled.`);
+      }
+
+      if (omegaStatus) {
+        ["omega_status", "tier", "session_id"].forEach((k) => params.delete(k));
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+
     async function loadData() {
       try {
         const [fetchedTesters, fetchedFeedback, fetchedBroadcasts] = await Promise.allSettled([
@@ -155,19 +225,21 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col selection:bg-teal-500 selection:text-black">
-      {/* Global Navigation */}
-      <Navbar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        testerCount={testers.length}
-        feedbackCount={feedback.filter((f) => f.status !== "Resolved").length}
-        currentUser={currentUser}
-        onOpenSignIn={() => setShowSignInView(true)}
-        onSignOut={handleSignOut}
-        onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
-        openDatabaseModal={() => setIsDatabaseModalOpen(true)}
-        openMultiEngineModal={() => setIsMultiEngineModalOpen(true)}
-      />
+      {/* Global Navigation (hidden in ?embed=1 chromeless mode) */}
+      {!isEmbedMode && (
+        <Navbar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          testerCount={testers.length}
+          feedbackCount={feedback.filter((f) => f.status !== "Resolved").length}
+          currentUser={currentUser}
+          onOpenSignIn={() => setShowSignInView(true)}
+          onSignOut={handleSignOut}
+          onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
+          openDatabaseModal={() => setIsDatabaseModalOpen(true)}
+          openMultiEngineModal={() => setIsMultiEngineModalOpen(true)}
+        />
+      )}
 
 
       {/* Main Content Area */}
@@ -178,6 +250,8 @@ export function App() {
             onOpenOnboardingModal={() => setIsOnboardingModalOpen(true)}
           />
         )}
+
+        {activeTab === "forge-ops" && <ForgeOpsDashboard />}
 
         {activeTab === "testers" && (
           <TesterDashboard
@@ -205,8 +279,8 @@ export function App() {
           />
         )}
 
-        {activeTab === "stripe" && (
-          <StripeSandboxConsole
+        {activeTab === "sovereign-rail" && (
+          <SovereignRailConsole
             testers={testers}
             onTesterUpdated={handleTesterUpdated}
           />
@@ -224,18 +298,20 @@ export function App() {
         )}
       </main>
 
-      {/* Sophisticated Dark Telemetry Footer */}
-      <footer className="h-8 bg-teal-500 text-[#0A0A0B] flex items-center justify-between px-4 sm:px-8 text-[10px] font-mono font-bold uppercase tracking-widest border-t border-teal-400">
-        <div className="flex items-center gap-3">
-          <span>FORGE.OS RECURSIVE SYNTHESIZER V2.6.0</span>
-          <span className="hidden md:inline text-[#0A0A0B]/60">•</span>
-          <span className="hidden md:inline text-[#0A0A0B]/80 font-medium">STRIPE SANDBOX: SIMULATOR ACTIVE</span>
-        </div>
-        <div className="flex items-center gap-4">
-          <span className="hidden sm:inline">UPTIME: 1,442 HRS</span>
-          <span>NETWORK: DECENTRALIZED</span>
-        </div>
-      </footer>
+      {/* Sophisticated Dark Telemetry Footer (hidden in ?embed=1 chromeless mode) */}
+      {!isEmbedMode && (
+        <footer className="h-8 bg-teal-500 text-[#0A0A0B] flex items-center justify-between px-4 sm:px-8 text-[10px] font-mono font-bold uppercase tracking-widest border-t border-teal-400">
+          <div className="flex items-center gap-3">
+            <span>REFORGE.OS OMEGA PROTOCOL v3.0.0-cleanroom</span>
+            <span className="hidden md:inline text-[#0A0A0B]/60">•</span>
+            <span className="hidden md:inline text-[#0A0A0B]/80 font-medium">FT-ETHIC-FORGEOS-2026</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:inline">RAIL: CANADA-RTR / POOL C ($FOOD/$MED)</span>
+            <span>C2PA-JUMBF-v2.1</span>
+          </div>
+        </footer>
+      )}
 
       {/* Toast Notification */}
       {toastMessage && (

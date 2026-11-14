@@ -1,122 +1,280 @@
 {
   "entities": {
     "testers": {
-      "title": "Beta Testers",
-      "description": "Registered beta testers with app access lists and Stripe Sandbox status",
+      "title": "Omega Contributors & Testers",
+      "description": "Registered contributors & beta testers with app access lists and Sovereign Direct-Rail status",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique tester identifier" },
-        "name": { "type": "string", "description": "Tester full name" },
-        "email": { "type": "string", "description": "Tester contact email" },
-        "app_access_list": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Applications granted to this tester"
-        },
-        "current_subscription_status": {
-          "type": "string",
-          "enum": ["active", "trialing", "past_due", "canceled", "incomplete"],
-          "description": "Current Stripe subscription state"
-        },
-        "stripe_customer_id": { "type": "string", "description": "Stripe sandbox customer ID" },
-        "welcome_email_sent": { "type": "boolean", "description": "Whether onboarding email was delivered" },
-        "joined_date": { "type": "string", "description": "ISO date of onboarding" },
-        "last_active": { "type": "string", "description": "ISO timestamp of last activity" },
-        "notes": { "type": "string", "description": "Admin notes" },
-        "consent_logged": { "type": "boolean", "description": "GDPR/Consent agreement state" },
-        "consent_timestamp": { "type": "string", "description": "Timestamp of consent" },
-        "unsubscribed": { "type": "boolean", "description": "Opt-out status for broadcast notifications" },
-        "magic_token": { "type": "string", "description": "Passwordless magic login token" },
-        "magic_token_expires": { "type": "string", "description": "Magic token expiry timestamp" }
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "contributor_role": { "type": "string", "enum": ["$FOOD", "$MED", "$CREW", "Developer"] },
+        "corridor": { "type": "string", "maxLength": 120 },
+        "app_access_list": { "type": "array", "description": "Bounded list (max 10) of assigned apps" },
+        "current_subscription_status": { "type": "string", "enum": ["active", "trialing", "past_due", "canceled", "incomplete"] },
+        "omega_contributor_id": { "type": "string", "maxLength": 128 },
+        "welcome_email_sent": { "type": "boolean" },
+        "joined_date": { "type": "string", "maxLength": 64 },
+        "last_active": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "consent_logged": { "type": "boolean" },
+        "unsubscribed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "name", "email", "app_access_list", "current_subscription_status"]
+      "required": ["id", "ownerUid", "name", "email", "app_access_list", "current_subscription_status", "updatedAt"]
+    },
+    "contributors": {
+      "title": "H.U.M.A.N. Contributors",
+      "description": "Synced contributors registered with Omega Hub (/api/v1/register-contributor)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["$FOOD", "$MED", "$CREW", "Developer"] },
+        "app_id": { "type": "string", "maxLength": 64 },
+        "corridor": { "type": "string", "maxLength": 120 },
+        "apps": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "trialing", "past_due", "canceled", "incomplete"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "email", "role", "updatedAt"]
     },
     "feedback": {
       "title": "Feedback Tickets",
       "description": "Incoming beta tester bug reports, feature requests, and UX evaluations",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique feedback ID" },
-        "tester_id": { "type": "string", "description": "Tester ID who submitted" },
-        "tester_name": { "type": "string", "description": "Tester name" },
-        "tester_email": { "type": "string", "description": "Tester email" },
-        "app_name": { "type": "string", "description": "Target application name" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tester_id": { "type": "string", "maxLength": 128 },
+        "tester_name": { "type": "string", "maxLength": 120 },
+        "tester_email": { "type": "string", "maxLength": 200 },
+        "app_name": { "type": "string", "maxLength": 120 },
         "category": { "type": "string", "enum": ["Bug", "Feature", "UX", "Performance", "General"] },
-        "rating": { "type": "number", "description": "Star rating 1 to 5" },
-        "message": { "type": "string", "description": "Feedback message description" },
+        "rating": { "type": "number" },
+        "message": { "type": "string", "maxLength": 4000 },
         "status": { "type": "string", "enum": ["Open", "In Review", "Resolved"] },
-        "created_at": { "type": "string", "description": "ISO timestamp" },
-        "admin_reply": { "type": "string", "description": "Admin reply comment" },
-        "auto_fix_applied": { "type": "boolean", "description": "Whether Gemini auto-fix patch was generated" },
-        "auto_fix_summary": { "type": "string", "description": "Summary of applied automated fix" }
+        "created_at": { "type": "string", "maxLength": 64 },
+        "admin_reply": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "app_name", "category", "rating", "message", "status", "created_at"]
+      "required": ["id", "ownerUid", "app_name", "category", "rating", "message", "status", "updatedAt"]
     },
     "broadcasts": {
       "title": "Broadcast Dispatches",
-      "description": "Administrative announcements sent to testers assigned to specific applications",
+      "description": "Administrative announcements sent to contributors assigned to specific applications",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Broadcast identifier" },
-        "target_app": { "type": "string", "description": "Target application or All" },
-        "subject": { "type": "string", "description": "Broadcast subject" },
-        "content": { "type": "string", "description": "Broadcast text body" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "target_app": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "content": { "type": "string", "maxLength": 8000 },
         "priority": { "type": "string", "enum": ["Normal", "Urgent", "Feature Update", "Sandbox Notice"] },
-        "sent_at": { "type": "string", "description": "ISO timestamp" },
-        "recipients_count": { "type": "number", "description": "Total recipients" },
-        "recipient_emails": { "type": "array", "items": { "type": "string" } },
-        "includes_unsubscribe_footer": { "type": "boolean" }
+        "sent_at": { "type": "string", "maxLength": 64 },
+        "recipients_count": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "target_app", "subject", "content", "priority", "sent_at"]
+      "required": ["id", "ownerUid", "target_app", "subject", "content", "priority", "createdAt"]
     },
     "workflows": {
       "title": "Workflow Memory Snapshots",
-      "description": "Full-state snapshots of user prompts, AST codebases, sound designs, and rollback audit logs",
+      "description": "Full-state snapshots of user prompts, AST codebases, and rollback audit logs",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique snapshot ID" },
-        "version_tag": { "type": "string", "description": "Semantic version tag e.g. v1.2.0" },
-        "timestamp": { "type": "string", "description": "ISO timestamp" },
-        "milestone_name": { "type": "string", "description": "Milestone title" },
-        "category": { "type": "string" },
-        "prompt": { "type": "string" },
-        "change_summary": { "type": "string" },
-        "stage": { "type": "string" },
-        "consultation_plan": { "type": "object" },
-        "generated_app": { "type": "object" },
-        "synth_preset": { "type": "object" },
-        "pinned": { "type": "boolean" },
-        "sha256_hash": { "type": "string" },
-        "author": { "type": "string" },
-        "sync_status": { "type": "string" },
-        "code_metrics": { "type": "object" }
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "version_tag": { "type": "string", "maxLength": 64 },
+        "milestone_name": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 120 },
+        "prompt": { "type": "string", "maxLength": 8000 },
+        "change_summary": { "type": "string", "maxLength": 2000 },
+        "stage": { "type": "string", "enum": ["prompt", "consultation", "built"] },
+        "author": { "type": "string", "maxLength": 120 },
+        "backup_hash": { "type": "string", "maxLength": 128 },
+        "is_pinned": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "version_tag", "timestamp", "milestone_name", "prompt", "stage"]
+      "required": ["id", "ownerUid", "version_tag", "milestone_name", "prompt", "stage", "updatedAt"]
     },
     "royalties": {
-      "title": "Open Source Maintainer Royalties",
-      "description": "Royalty payout ledger and Stripe Connect distribution accounts for open-source maintainers",
+      "title": "50% People's Covenant Maintainer Royalties",
+      "description": "Royalty payout ledger and Sovereign Direct-Rail accounts for open-source maintainers",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "package_name": { "type": "string" },
-        "repo_url": { "type": "string" },
-        "author_name": { "type": "string" },
-        "author_email": { "type": "string" },
-        "github_username": { "type": "string" },
-        "github_claim_verified": { "type": "boolean" },
-        "stripe_account_id": { "type": "string" },
-        "stripe_connect_status": { "type": "string" },
-        "country": { "type": "string" },
-        "tax_form_type": { "type": "string" },
-        "payout_method": { "type": "string" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "package_name": { "type": "string", "maxLength": 160 },
+        "repo_url": { "type": "string", "maxLength": 300 },
+        "author_name": { "type": "string", "maxLength": 120 },
         "weight_pct": { "type": "number" },
-        "license": { "type": "string" },
-        "allocated_balance_usd": { "type": "number" },
-        "lifetime_paid_usd": { "type": "number" },
-        "last_payout_at": { "type": "string" }
+        "license": { "type": "string", "maxLength": 64 },
+        "accrued_amount_usd": { "type": "number" },
+        "paid_amount_usd": { "type": "number" },
+        "status": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "package_name", "author_name", "weight_pct", "license"]
+      "required": ["id", "ownerUid", "package_name", "author_name", "weight_pct", "license", "updatedAt"]
+    },
+    "forge_signoffs": {
+      "title": "Developer Covenant Sign-Offs & Sovereign Royalty Keys",
+      "description": "Scroll-locked 50% People's Covenant developer signatures bound to prime256v1 Sovereign Royalty Keys",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "developerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "developerEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "appId": { "type": "string", "maxLength": 64 },
+        "railAccountId": { "type": "string", "maxLength": 128 },
+        "srkKeyId": { "type": "string", "maxLength": 128 },
+        "srkPublicKeyJwk": { "type": "string", "maxLength": 2000 },
+        "covenantAccepted": { "type": "boolean" },
+        "covenantVersion": { "type": "string", "maxLength": 64 },
+        "c2paAssertion": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "developerName", "developerEmail", "appId", "srkKeyId", "covenantAccepted", "createdAt"]
+    },
+    "ast_quarantines": {
+      "title": "AST Quarantine Audit Logs",
+      "description": "Babel AST static analysis and DeepSeek-R1 remediation logs for egress/telemetry blocking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "filename": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["CLEANROOM_VERIFIED", "QUARANTINED", "REMEDIATED"] },
+        "violationCount": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "remediatedByModel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "filename", "status", "violationCount", "createdAt"]
+    },
+    "c2pa_manifests": {
+      "title": "C2PA JUMBF Cryptographic Manifests",
+      "description": "ECDSA-SHA256 content credential records stamped FT-2026 / EU-AI-ACT-ART-50-53",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "deliverableType": { "type": "string", "maxLength": 100 },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 128 },
+        "signatureHex": { "type": "string", "maxLength": 512 },
+        "standard": { "type": "string", "maxLength": 64 },
+        "compliance": { "type": "string", "maxLength": 64 },
+        "corridor": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "sha256", "standard", "compliance", "createdAt"]
+    },
+    "app_projects": {
+      "title": "App Development Projects",
+      "description": "ForgeOS cleanroom app development projects, target platforms, OSS stacks, and build lifecycle states",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "targetPlatform": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "stage": { "type": "string", "enum": ["prompt", "consultation", "built"] },
+        "status": { "type": "string", "enum": ["draft", "consultation", "building", "verified", "archived"] },
+        "ossPackages": { "type": "array", "description": "Bounded list (max 10) of approved OSS dependencies" },
+        "performanceScore": { "type": "number" },
+        "astStatus": { "type": "string", "enum": ["CLEANROOM_VERIFIED", "QUARANTINED", "REMEDIATED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "prompt", "targetPlatform", "stage", "status", "astStatus", "createdAt", "updatedAt"]
+    },
+    "compliance_logs": {
+      "title": "Compliance & Audit Logs",
+      "description": "AST quarantine, OSPO license attribution, C2PA manifest, and Covenant compliance audit records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "auditType": { "type": "string", "enum": ["AST_QUARANTINE", "C2PA_MANIFEST", "OSPO_LICENSE", "COVENANT_SIGNOFF"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["OPEN", "QUARANTINED", "REMEDIATED", "VERIFIED", "ARCHIVED"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "violationCount": { "type": "number" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "remediatedByModel": { "type": "string", "maxLength": 64 },
+        "sha256": { "type": "string", "maxLength": 128 },
+        "c2paStandard": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "auditType", "subject", "status", "severity", "violationCount", "summary", "createdAt", "updatedAt"]
+    },
+    "admins": {
+      "title": "Platform Administrators",
+      "description": "Authorized admin UIDs for RBAC role verification",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/testers/{testerId}": {
+      "schema": { "$ref": "#/entities/testers" },
+      "description": "Beta testers & Omega contributors scoped by owner or admin"
+    },
+    "/contributors/{contributorId}": {
+      "schema": { "$ref": "#/entities/contributors" },
+      "description": "Omega Hub registered contributor records"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/feedback" },
+      "description": "Feedback tickets submitted by verified users"
+    },
+    "/broadcasts/{broadcastId}": {
+      "schema": { "$ref": "#/entities/broadcasts" },
+      "description": "Broadcast messages created by owners/admins"
+    },
+    "/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/workflows" },
+      "description": "Workflow memory checkpoints owned by signed-in creators"
+    },
+    "/royalties/{royaltyId}": {
+      "schema": { "$ref": "#/entities/royalties" },
+      "description": "50% People's Covenant OSS royalty ledger records"
+    },
+    "/forge_signoffs/{signoffId}": {
+      "schema": { "$ref": "#/entities/forge_signoffs" },
+      "description": "Developer 50% Covenant sign-offs and prime256v1 Sovereign Royalty Keys"
+    },
+    "/ast_quarantines/{quarantineId}": {
+      "schema": { "$ref": "#/entities/ast_quarantines" },
+      "description": "Babel AST quarantine scans and DeepSeek-R1 remediation logs"
+    },
+    "/c2pa_manifests/{manifestId}": {
+      "schema": { "$ref": "#/entities/c2pa_manifests" },
+      "description": "ECDSA-SHA256 C2PA JUMBF v2.1 manifests"
+    },
+    "/app_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/app_projects" },
+      "description": "App development projects managed via ForgeOS Firestore CRUD layer"
+    },
+    "/compliance_logs/{logId}": {
+      "schema": { "$ref": "#/entities/compliance_logs" },
+      "description": "Compliance & audit logs managed via ForgeOS Firestore CRUD layer"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/admins" },
+      "description": "RBAC admin registry"
     }
   }
 }

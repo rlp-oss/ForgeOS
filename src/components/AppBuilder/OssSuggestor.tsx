@@ -123,7 +123,7 @@ export const OssSuggestor: React.FC<OssSuggestorProps> = ({
               onClick={() => onSearchCustomOss(searchQuery || "modern react web app")}
               className="mt-2 text-teal-400 hover:underline flex items-center gap-1 mx-auto"
             >
-              <Sparkles className="w-3 h-3" /> Let Gemini find matching top-rated libraries
+              <Sparkles className="w-3 h-3" /> Search matching top-rated libraries via DeepSeek-R1
             </button>
           </div>
         ) : (

@@ -81,7 +81,7 @@ export const INITIAL_PIPELINE_STAGES: Record<PipelineStageId, PipelineStageConfi
       {
         id: "dev_2",
         title: "Strict Server-Side Secret Isolation (/api/*)",
-        description: "Zero API keys (Gemini, Stripe, Firebase) exposed in client browser bundles. All secret calls proxied via server.",
+        description: "Zero server secrets (Omega Gateway Secret, Firebase Admin keys) exposed in client browser bundles. All AI dispatch locked to loopback 127.0.0.1:11434.",
         required: true,
         is_completed: true,
       },
@@ -283,7 +283,7 @@ export const INITIAL_GUARDRAIL_STATE: DeploymentGuardrailState = {
     "sarah.lead@studiobeta.org",
     "marcus.dsp@acoustics.io",
   ],
-  public_launch_url: "https://ais-pre-h7uejgarxno3h7wxomqpzr-321940249756.us-east1.run.app",
+  public_launch_url: typeof window !== "undefined" ? window.location.origin : "",
   cloud_run_service_name: "reforgeos-live",
   deployment_mode: "tester_sandbox_only",
   last_audit_timestamp: new Date().toISOString(),

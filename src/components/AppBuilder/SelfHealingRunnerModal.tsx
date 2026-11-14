@@ -79,7 +79,7 @@ export const SelfHealingRunnerModal: React.FC<SelfHealingRunnerModalProps> = ({
       id: "tc_secret",
       name: "5. Secret Leak & API Key Bundle Scanner",
       target_component: "Vite Client Bundle Scanner",
-      assertion: "Zero server secrets (process.env.GEMINI_API_KEY, Stripe keys) exposed in browser client bundle",
+      assertion: "Zero server secrets (OMEGA_GATEWAY_SECRET, LOCAL_AI_ROUTER_URL external leaks) exposed in browser client bundle",
       status: "passed",
       latency_ms: 22,
     },

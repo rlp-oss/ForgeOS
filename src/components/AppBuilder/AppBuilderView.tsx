@@ -326,10 +326,10 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   const STARTER_IDEAS = [
     {
       title: "Social Commerce Storefront",
-      category: "E-Commerce & Payments",
-      prompt: "A high-performance social commerce storefront with 1-click Stripe Sandbox checkout, live inventory counters, and Zustand persistent cart.",
+      category: "E-Commerce & Direct-Rail",
+      prompt: "A high-performance social commerce storefront with 1-click Omega Direct-Rail (canada-rtr) checkout, 50% Covenant telemetry, and Zustand persistent cart.",
       icon: ShoppingBag,
-      tag: "Stripe + Zustand",
+      tag: "Direct-Rail + Zustand",
     },
     {
       title: "Synthesizer & Beat Maker Studio",
@@ -427,18 +427,18 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
       const dynamicBuiltApp: GeneratedApp = {
         appName: consultationPlan.interpreted_title || "Synthesized Web Workspace",
         summary: consultationPlan.vision_summary || `Application customized for: ${consultationPlan.user_initial_prompt}`,
-        oss_integrated: selectedOss.length > 0 ? selectedOss : ["zustand", "lucide-react", "@stripe/stripe-js"],
+        oss_integrated: selectedOss.length > 0 ? selectedOss : ["zustand", "lucide-react", "zod"],
         workflow_steps: [
           { step_name: "Requirements & Vision Analysis", description: "Parsed probing answers & state requirements", status: "completed" },
           { step_name: "Open Source Stack Resolution", description: `Configured ${selectedOss.length} packages from GitHub`, status: "completed" },
           { step_name: "Component Assembly & AST", description: "Assembled reactive UI with Tailwind CSS", status: "completed" },
-          { step_name: "Stripe Sandbox & Beta Wiring", description: "Integrated test subscription checkout and webhooks", status: "completed" },
+          { step_name: "Omega Direct-Rail & C2PA Wiring", description: "Integrated canada-rtr checkout signing, webhooks, and 50% Covenant ledger", status: "completed" },
         ],
         performance_score: 98,
         architecture_highlights: [
-          "Seamless client-side persistence and zero-latency state flow.",
+          "Local quantized inference runs on standard silicon today; neuromorphic (~20W target) is future R&D.",
           "High contrast accessible UI with Tailwind CSS utilities.",
-          "Stripe Sandbox test billing and maintainer royalty engine integration.",
+          "Omega Direct-Rail settlement and 50% People's Covenant royalty integration.",
         ],
         files: [
           {
@@ -770,10 +770,10 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
                   id="btn-multi-ai-coproduction"
                   onClick={() => setIsMultiEngineModalOpen(true)}
                   className="bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-mono font-medium text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Orchestrate Gemini, Claude & OpenAI together"
+                  title="Orchestrate DeepSeek-R1 (Code/AST) & Llama-3.2 (Prose) on 127.0.0.1:11434"
                 >
                   <Users className="w-3.5 h-3.5 text-teal-400" />
-                  <span className="hidden sm:inline">Multi-AI</span> Studio
+                  <span className="hidden sm:inline">Local AI</span> Studio
                 </button>
 
 

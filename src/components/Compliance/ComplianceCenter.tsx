@@ -36,7 +36,7 @@ export const ComplianceCenter: React.FC<ComplianceCenterProps> = ({
     "zustand",
     "@tanstack/react-query",
     "lucide-react",
-    "@stripe/stripe-js",
+    "zod",
     "tone",
     "d3",
     "tailwindcss",
@@ -400,7 +400,7 @@ export const ComplianceCenter: React.FC<ComplianceCenterProps> = ({
                     <th className="pb-3 font-semibold">Tester</th>
                     <th className="pb-3 font-semibold">Consent Stamped</th>
                     <th className="pb-3 font-semibold">Broadcast Opt-In</th>
-                    <th className="pb-3 font-semibold">Stripe ID Hash</th>
+                    <th className="pb-3 font-semibold">Contributor ID</th>
                     <th className="pb-3 text-right">GDPR Right to Be Forgotten</th>
                   </tr>
                 </thead>
@@ -429,7 +429,7 @@ export const ComplianceCenter: React.FC<ComplianceCenterProps> = ({
                         )}
                       </td>
                       <td className="py-3 font-mono text-[11px] text-slate-400">
-                        {t.stripe_customer_id}
+                        {t.omega_contributor_id}
                       </td>
                       <td className="py-3 text-right">
                         <button

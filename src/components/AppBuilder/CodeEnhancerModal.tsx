@@ -231,7 +231,7 @@ export const CodeEnhancerModal: React.FC<CodeEnhancerModalProps> = ({
         {/* Footer */}
         <div className="pt-3 border-t border-subtle flex justify-between items-center">
           <span className="text-[11px] text-slate-500 font-mono">
-            Powered by Gemini 3.7 Flash AST Synthesis Engine
+            Powered by DeepSeek-R1 (7B) Cleanroom AST Engine @ 127.0.0.1:11434
           </span>
           <div className="flex gap-2">
             <button

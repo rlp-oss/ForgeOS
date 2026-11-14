@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { AuthUser } from "../../types";
+import { useFirebase } from "../../context/FirebaseContext";
 import {
   Sparkles,
   Coins,
@@ -38,12 +39,38 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
   onSignIn,
   onEnterAsGuest,
 }) => {
+  const { signInWithGoogle } = useFirebase();
   const [emailInput, setEmailInput] = useState("codygermain032@gmail.com");
   const [nameInput, setNameInput] = useState("Cody Germain");
   const [githubInput, setGithubInput] = useState("codygermain");
   const [selectedRole, setSelectedRole] = useState<"creator" | "maintainer">("creator");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [activeCompareTab, setActiveCompareTab] = useState<"why_we_reign" | "maintainer_economy">("why_we_reign");
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setIsSubmitting(true);
+    try {
+      const fbUser = await signInWithGoogle();
+      onSignIn({
+        id: fbUser.uid,
+        email: fbUser.email || emailInput,
+        name: fbUser.displayName || nameInput,
+        avatar_url: fbUser.photoURL || undefined,
+        github_handle: githubInput || "codygermain",
+        role: selectedRole,
+        created_oss_count: 3,
+        total_royalties_earned: 482.5,
+        rail_connected: true,
+        is_logged_in: true,
+      });
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : "Google Sign-In failed or popup closed.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +84,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
         role: selectedRole,
         created_oss_count: 3,
         total_royalties_earned: 482.50,
-        stripe_connected: true,
+        rail_connected: true,
         is_logged_in: true,
       });
       setIsSubmitting(false);
@@ -67,7 +94,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
   const COMPARISON_MATRIX = [
     {
       feature: "Open Source Creator Compensation",
-      reforgeos: "Automated Micro-Royalties & Stripe Connect payouts directly to GitHub maintainers",
+      reforgeos: "Automated 50% People's Covenant payouts via Sovereign Direct-Rail (canada-rtr)",
       others: "Extracts OSS without attribution or creator compensation",
       winner: "reforgeos",
     },
@@ -84,9 +111,9 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
       winner: "reforgeos",
     },
     {
-      feature: "Multi-AI Adversarial Consensus",
-      reforgeos: "Simultaneous Builder vs Red-Team multi-model peer review (Gemini + Claude + GPT)",
-      others: "Single model generation with blind hallucination",
+      feature: "Cleanroom Dual-Model Consensus",
+      reforgeos: "Local loopback AST & prose synthesis (DeepSeek-R1 + Llama-3.2 @ 127.0.0.1:11434)",
+      others: "Cloud model lock-in with silent training ingestion",
       winner: "reforgeos",
     },
     {
@@ -274,7 +301,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                     />
                   </div>
                   <span className="text-[10px] text-teal-400/80 font-mono block mt-1">
-                    *Used to route Stripe Connect micro-patronage if you maintain OSS libraries.
+                    *Used to route Sovereign Direct-Rail (canada-rtr) micro-patronage if you maintain OSS libraries.
                   </span>
                 </div>
 
@@ -316,11 +343,27 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                         <span>OSS Maintainer</span>
                       </div>
                       <div className="text-[10px] text-slate-400 mt-0.5">
-                        Claim packages & receive Stripe royalties
+                        Claim packages & receive Direct-Rail royalties
                       </div>
                     </button>
                   </div>
                 </div>
+
+                {authError && (
+                  <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isSubmitting}
+                  className="w-full bg-white hover:bg-slate-200 text-black font-mono font-bold py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>{isSubmitting ? "Authenticating..." : "Sign In with Google (Firebase)"}</span>
+                </button>
 
                 <button
                   type="submit"
@@ -331,7 +374,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                     <span>Authenticating Workspace...</span>
                   ) : (
                     <>
-                      <span>Enter ReForgeOS Console</span>
+                      <span>Continue with Profile</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -441,7 +484,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                     </span>
                   </h3>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Have an open-source library that hasn't received the love or financial support it deserves? As users synthesize apps using your packages, our automated Stripe Connect pipeline routes real fiat royalties straight to your account.
+                    Have an open-source library that hasn't received the love or financial support it deserves? As users synthesize apps using your packages, our automated Sovereign Direct-Rail (canada-rtr) pipeline routes 50% People's Covenant royalties straight to your account.
                   </p>
                 </div>
 
