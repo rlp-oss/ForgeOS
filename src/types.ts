@@ -121,6 +121,8 @@ export interface WorkflowStep {
 export interface GeneratedApp {
   appName: string;
   summary: string;
+  appCategory?: string;
+  previewHtml?: string;
   oss_integrated: string[];
   workflow_steps: WorkflowStep[];
   files: GeneratedFile[];

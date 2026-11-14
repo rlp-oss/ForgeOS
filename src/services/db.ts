@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   collection,
   deleteDoc,
@@ -11,10 +11,16 @@ import {
   setDoc,
   updateDoc,
   where,
+  type Firestore,
   type Unsubscribe,
 } from "firebase/firestore";
 import type { User } from "firebase/auth";
-import { auth, db, handleFirestoreError, OperationType } from "./firebase";
+import {
+  auth,
+  db as defaultDb,
+  handleFirestoreError,
+  OperationType,
+} from "./firebase";
 import { useFirebase } from "../context/FirebaseContext";
 
 export const APP_PROJECTS_COLLECTION = "app_projects" as const;
@@ -189,7 +195,12 @@ function sanitizeOssPackages(packages?: string[]): string[] {
 
 function extractSortableMs(ts: unknown): number {
   if (!ts) return 0;
-  if (typeof ts === "object" && ts !== null && "toMillis" in ts && typeof (ts as { toMillis: () => number }).toMillis === "function") {
+  if (
+    typeof ts === "object" &&
+    ts !== null &&
+    "toMillis" in ts &&
+    typeof (ts as { toMillis: () => number }).toMillis === "function"
+  ) {
     return (ts as { toMillis: () => number }).toMillis();
   }
   if (typeof ts === "string") {
@@ -207,13 +218,27 @@ function sortByTimestampDesc<T extends { updatedAt?: unknown; createdAt?: unknow
   });
 }
 
+function extractReadableError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed && typeof parsed.error === "string" && parsed.error.trim().length > 0) {
+      return parsed.error;
+    }
+  } catch {
+    // non-JSON error message
+  }
+  return raw || "Unexpected Firestore error.";
+}
+
 // ============================================================================
 // APP DEVELOPMENT PROJECTS CRUD (collection: app_projects)
 // ============================================================================
 
 export async function addAppProject(
   input: CreateAppProjectInput,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<AppProjectRecord> {
   const id = sanitizeDocId(input.id, "proj");
   const path = `${APP_PROJECTS_COLLECTION}/${id}`;
@@ -225,7 +250,11 @@ export async function addAppProject(
     name: clampString(input.name, 120, "Untitled Cleanroom App"),
     description: clampString(input.description ?? "", 2000),
     prompt: clampString(input.prompt, 8000, "Build a cleanroom application."),
-    targetPlatform: clampString(input.targetPlatform ?? "Web React 19 + TypeScript", 80, "Web React 19 + TypeScript"),
+    targetPlatform: clampString(
+      input.targetPlatform ?? "Web React 19 + TypeScript",
+      80,
+      "Web React 19 + TypeScript"
+    ),
     stage: input.stage ?? "prompt",
     status: input.status ?? "draft",
     ossPackages: sanitizeOssPackages(input.ossPackages),
@@ -236,7 +265,7 @@ export async function addAppProject(
   };
 
   try {
-    await setDoc(doc(db, APP_PROJECTS_COLLECTION, id), payload);
+    await setDoc(doc(firestoreDb, APP_PROJECTS_COLLECTION, id), payload);
     return {
       ...payload,
       createdAt: new Date().toISOString(),
@@ -249,14 +278,15 @@ export async function addAppProject(
 
 export async function getAppProject(
   projectId: string,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<AppProjectRecord | null> {
   const path = `${APP_PROJECTS_COLLECTION}/${projectId}`;
   const cleanId = validateExplicitDocId(projectId, OperationType.GET, path);
-  requireVerifiedUser(actorUser, OperationType.GET, path);
+  requireVerifiedUser(actorUser, OperationType.GET, `${APP_PROJECTS_COLLECTION}/${cleanId}`);
 
   try {
-    const snap = await getDoc(doc(db, APP_PROJECTS_COLLECTION, cleanId));
+    const snap = await getDoc(doc(firestoreDb, APP_PROJECTS_COLLECTION, cleanId));
     if (!snap.exists()) return null;
     return { id: snap.id, ...(snap.data() as Omit<AppProjectRecord, "id">) };
   } catch (error) {
@@ -264,14 +294,17 @@ export async function getAppProject(
   }
 }
 
-export async function listAppProjects(actorUser?: User | null): Promise<AppProjectRecord[]> {
+export async function listAppProjects(
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
+): Promise<AppProjectRecord[]> {
   const user = requireVerifiedUser(actorUser, OperationType.LIST, APP_PROJECTS_COLLECTION);
 
   try {
     const q =
       user.email === ADMIN_BOOTSTRAP_EMAIL
-        ? collection(db, APP_PROJECTS_COLLECTION)
-        : query(collection(db, APP_PROJECTS_COLLECTION), where("ownerUid", "==", user.uid));
+        ? collection(firestoreDb, APP_PROJECTS_COLLECTION)
+        : query(collection(firestoreDb, APP_PROJECTS_COLLECTION), where("ownerUid", "==", user.uid));
     const snap = await getDocs(q);
     const records = snap.docs.map((d) => ({
       id: d.id,
@@ -286,7 +319,8 @@ export async function listAppProjects(actorUser?: User | null): Promise<AppProje
 export async function updateAppProject(
   projectId: string,
   updates: UpdateAppProjectInput,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<void> {
   const path = `${APP_PROJECTS_COLLECTION}/${projectId}`;
   const cleanId = validateExplicitDocId(projectId, OperationType.UPDATE, path);
@@ -298,16 +332,22 @@ export async function updateAppProject(
 
   if (updates.name !== undefined) patch.name = clampString(updates.name, 120, "Untitled Cleanroom App");
   if (updates.description !== undefined) patch.description = clampString(updates.description, 2000);
-  if (updates.prompt !== undefined) patch.prompt = clampString(updates.prompt, 8000, "Build a cleanroom application.");
-  if (updates.targetPlatform !== undefined) patch.targetPlatform = clampString(updates.targetPlatform, 80, "Web React 19 + TypeScript");
+  if (updates.prompt !== undefined) {
+    patch.prompt = clampString(updates.prompt, 8000, "Build a cleanroom application.");
+  }
+  if (updates.targetPlatform !== undefined) {
+    patch.targetPlatform = clampString(updates.targetPlatform, 80, "Web React 19 + TypeScript");
+  }
   if (updates.stage !== undefined) patch.stage = updates.stage;
   if (updates.status !== undefined) patch.status = updates.status;
   if (updates.ossPackages !== undefined) patch.ossPackages = sanitizeOssPackages(updates.ossPackages);
-  if (updates.performanceScore !== undefined) patch.performanceScore = clampNumber(updates.performanceScore, 0, 100, 95);
+  if (updates.performanceScore !== undefined) {
+    patch.performanceScore = clampNumber(updates.performanceScore, 0, 100, 95);
+  }
   if (updates.astStatus !== undefined) patch.astStatus = updates.astStatus;
 
   try {
-    await updateDoc(doc(db, APP_PROJECTS_COLLECTION, cleanId), patch);
+    await updateDoc(doc(firestoreDb, APP_PROJECTS_COLLECTION, cleanId), patch);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `${APP_PROJECTS_COLLECTION}/${cleanId}`);
   }
@@ -315,14 +355,15 @@ export async function updateAppProject(
 
 export async function deleteAppProject(
   projectId: string,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<void> {
   const path = `${APP_PROJECTS_COLLECTION}/${projectId}`;
   const cleanId = validateExplicitDocId(projectId, OperationType.DELETE, path);
   requireVerifiedUser(actorUser, OperationType.DELETE, `${APP_PROJECTS_COLLECTION}/${cleanId}`);
 
   try {
-    await deleteDoc(doc(db, APP_PROJECTS_COLLECTION, cleanId));
+    await deleteDoc(doc(firestoreDb, APP_PROJECTS_COLLECTION, cleanId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${APP_PROJECTS_COLLECTION}/${cleanId}`);
   }
@@ -330,16 +371,22 @@ export async function deleteAppProject(
 
 export function subscribeAppProjects(
   onData: (projects: AppProjectRecord[]) => void,
-  options: { authReady: boolean; user: User | null }
+  options: {
+    authReady: boolean;
+    user: User | null;
+    firestoreDb?: Firestore;
+    onError?: (error: unknown) => void;
+  }
 ): Unsubscribe {
   if (!options.authReady || !options.user || !options.user.emailVerified) {
     return () => {};
   }
 
+  const activeDb = options.firestoreDb ?? defaultDb;
   const q =
     options.user.email === ADMIN_BOOTSTRAP_EMAIL
-      ? collection(db, APP_PROJECTS_COLLECTION)
-      : query(collection(db, APP_PROJECTS_COLLECTION), where("ownerUid", "==", options.user.uid));
+      ? collection(activeDb, APP_PROJECTS_COLLECTION)
+      : query(collection(activeDb, APP_PROJECTS_COLLECTION), where("ownerUid", "==", options.user.uid));
 
   return onSnapshot(
     q,
@@ -351,6 +398,7 @@ export function subscribeAppProjects(
       onData(sortByTimestampDesc(records));
     },
     (error) => {
+      options.onError?.(error);
       handleFirestoreError(error, OperationType.GET, APP_PROJECTS_COLLECTION);
     }
   );
@@ -362,7 +410,8 @@ export function subscribeAppProjects(
 
 export async function addComplianceLog(
   input: CreateComplianceLogInput,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<ComplianceLogRecord> {
   const id = sanitizeDocId(input.id, "clog");
   const path = `${COMPLIANCE_LOGS_COLLECTION}/${id}`;
@@ -398,7 +447,7 @@ export async function addComplianceLog(
   }
 
   try {
-    await setDoc(doc(db, COMPLIANCE_LOGS_COLLECTION, id), payload);
+    await setDoc(doc(firestoreDb, COMPLIANCE_LOGS_COLLECTION, id), payload);
     return {
       ...(payload as unknown as ComplianceLogRecord),
       createdAt: new Date().toISOString(),
@@ -411,14 +460,15 @@ export async function addComplianceLog(
 
 export async function getComplianceLog(
   logId: string,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<ComplianceLogRecord | null> {
   const path = `${COMPLIANCE_LOGS_COLLECTION}/${logId}`;
   const cleanId = validateExplicitDocId(logId, OperationType.GET, path);
   requireVerifiedUser(actorUser, OperationType.GET, `${COMPLIANCE_LOGS_COLLECTION}/${cleanId}`);
 
   try {
-    const snap = await getDoc(doc(db, COMPLIANCE_LOGS_COLLECTION, cleanId));
+    const snap = await getDoc(doc(firestoreDb, COMPLIANCE_LOGS_COLLECTION, cleanId));
     if (!snap.exists()) return null;
     return { id: snap.id, ...(snap.data() as Omit<ComplianceLogRecord, "id">) };
   } catch (error) {
@@ -428,15 +478,16 @@ export async function getComplianceLog(
 
 export async function listComplianceLogs(
   projectId?: string,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<ComplianceLogRecord[]> {
   const user = requireVerifiedUser(actorUser, OperationType.LIST, COMPLIANCE_LOGS_COLLECTION);
 
   try {
     const q =
       user.email === ADMIN_BOOTSTRAP_EMAIL
-        ? collection(db, COMPLIANCE_LOGS_COLLECTION)
-        : query(collection(db, COMPLIANCE_LOGS_COLLECTION), where("ownerUid", "==", user.uid));
+        ? collection(firestoreDb, COMPLIANCE_LOGS_COLLECTION)
+        : query(collection(firestoreDb, COMPLIANCE_LOGS_COLLECTION), where("ownerUid", "==", user.uid));
     const snap = await getDocs(q);
     let records = snap.docs.map((d) => ({
       id: d.id,
@@ -454,7 +505,8 @@ export async function listComplianceLogs(
 export async function updateComplianceLog(
   logId: string,
   updates: UpdateComplianceLogInput,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<void> {
   const path = `${COMPLIANCE_LOGS_COLLECTION}/${logId}`;
   const cleanId = validateExplicitDocId(logId, OperationType.UPDATE, path);
@@ -466,14 +518,20 @@ export async function updateComplianceLog(
 
   if (updates.status !== undefined) patch.status = updates.status;
   if (updates.severity !== undefined) patch.severity = updates.severity;
-  if (updates.violationCount !== undefined) patch.violationCount = clampNumber(updates.violationCount, 0, 1000, 0);
-  if (updates.summary !== undefined) patch.summary = clampString(updates.summary, 2000, "Compliance log updated.");
-  if (updates.remediatedByModel !== undefined) patch.remediatedByModel = clampString(updates.remediatedByModel, 64);
+  if (updates.violationCount !== undefined) {
+    patch.violationCount = clampNumber(updates.violationCount, 0, 1000, 0);
+  }
+  if (updates.summary !== undefined) {
+    patch.summary = clampString(updates.summary, 2000, "Compliance log updated.");
+  }
+  if (updates.remediatedByModel !== undefined) {
+    patch.remediatedByModel = clampString(updates.remediatedByModel, 64);
+  }
   if (updates.sha256 !== undefined) patch.sha256 = clampString(updates.sha256, 128);
   if (updates.c2paStandard !== undefined) patch.c2paStandard = clampString(updates.c2paStandard, 64);
 
   try {
-    await updateDoc(doc(db, COMPLIANCE_LOGS_COLLECTION, cleanId), patch);
+    await updateDoc(doc(firestoreDb, COMPLIANCE_LOGS_COLLECTION, cleanId), patch);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `${COMPLIANCE_LOGS_COLLECTION}/${cleanId}`);
   }
@@ -481,14 +539,15 @@ export async function updateComplianceLog(
 
 export async function deleteComplianceLog(
   logId: string,
-  actorUser?: User | null
+  actorUser?: User | null,
+  firestoreDb: Firestore = defaultDb
 ): Promise<void> {
   const path = `${COMPLIANCE_LOGS_COLLECTION}/${logId}`;
   const cleanId = validateExplicitDocId(logId, OperationType.DELETE, path);
   requireVerifiedUser(actorUser, OperationType.DELETE, `${COMPLIANCE_LOGS_COLLECTION}/${cleanId}`);
 
   try {
-    await deleteDoc(doc(db, COMPLIANCE_LOGS_COLLECTION, cleanId));
+    await deleteDoc(doc(firestoreDb, COMPLIANCE_LOGS_COLLECTION, cleanId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${COMPLIANCE_LOGS_COLLECTION}/${cleanId}`);
   }
@@ -496,16 +555,23 @@ export async function deleteComplianceLog(
 
 export function subscribeComplianceLogs(
   onData: (logs: ComplianceLogRecord[]) => void,
-  options: { authReady: boolean; user: User | null; projectId?: string }
+  options: {
+    authReady: boolean;
+    user: User | null;
+    projectId?: string;
+    firestoreDb?: Firestore;
+    onError?: (error: unknown) => void;
+  }
 ): Unsubscribe {
   if (!options.authReady || !options.user || !options.user.emailVerified) {
     return () => {};
   }
 
+  const activeDb = options.firestoreDb ?? defaultDb;
   const q =
     options.user.email === ADMIN_BOOTSTRAP_EMAIL
-      ? collection(db, COMPLIANCE_LOGS_COLLECTION)
-      : query(collection(db, COMPLIANCE_LOGS_COLLECTION), where("ownerUid", "==", options.user.uid));
+      ? collection(activeDb, COMPLIANCE_LOGS_COLLECTION)
+      : query(collection(activeDb, COMPLIANCE_LOGS_COLLECTION), where("ownerUid", "==", options.user.uid));
 
   return onSnapshot(
     q,
@@ -520,17 +586,19 @@ export function subscribeComplianceLogs(
       onData(sortByTimestampDesc(records));
     },
     (error) => {
+      options.onError?.(error);
       handleFirestoreError(error, OperationType.GET, COMPLIANCE_LOGS_COLLECTION);
     }
   );
 }
 
 // ============================================================================
-// REACT HOOK BOUND TO EXISTING FIREBASE CONTEXT
+// REACT HOOK BOUND TO FIREBASE CONTEXT (db, auth, loading & error states)
 // ============================================================================
 
 export function useFirestoreDb() {
   const {
+    db,
     firebaseUser,
     authReady,
     firestoreOnline,
@@ -540,62 +608,235 @@ export function useFirestoreDb() {
     recheckFirestore,
   } = useFirebase();
 
+  const [projects, setProjects] = useState<AppProjectRecord[]>([]);
+  const [isFetchingProjects, setIsFetchingProjects] = useState(false);
+  const [isAddingProject, setIsAddingProject] = useState(false);
+  const [isUpdatingProject, setIsUpdatingProject] = useState(false);
+  const [isDeletingProject, setIsDeletingProject] = useState(false);
+  const [isComplianceBusy, setIsComplianceBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const isAuthenticated = Boolean(authReady && firebaseUser && firebaseUser.emailVerified);
+  const loading =
+    isFetchingProjects ||
+    isAddingProject ||
+    isUpdatingProject ||
+    isDeletingProject ||
+    isComplianceBusy;
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
 
   const addProject = useCallback(
-    (input: CreateAppProjectInput) => addAppProject(input, firebaseUser),
-    [firebaseUser]
+    async (input: CreateAppProjectInput): Promise<AppProjectRecord> => {
+      setIsAddingProject(true);
+      setError(null);
+      try {
+        const created = await addAppProject(input, firebaseUser, db);
+        setProjects((prev) => sortByTimestampDesc([created, ...prev.filter((p) => p.id !== created.id)]));
+        return created;
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsAddingProject(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
+  const getProjects = useCallback(async (): Promise<AppProjectRecord[]> => {
+    setIsFetchingProjects(true);
+    setError(null);
+    try {
+      const records = await listAppProjects(firebaseUser, db);
+      setProjects(records);
+      return records;
+    } catch (err) {
+      setError(extractReadableError(err));
+      throw err;
+    } finally {
+      setIsFetchingProjects(false);
+    }
+  }, [db, firebaseUser]);
+
   const getProject = useCallback(
-    (id: string) => getAppProject(id, firebaseUser),
-    [firebaseUser]
+    async (id: string): Promise<AppProjectRecord | null> => {
+      setIsFetchingProjects(true);
+      setError(null);
+      try {
+        return await getAppProject(id, firebaseUser, db);
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsFetchingProjects(false);
+      }
+    },
+    [db, firebaseUser]
   );
-  const listProjects = useCallback(
-    () => listAppProjects(firebaseUser),
-    [firebaseUser]
-  );
+
   const updateProject = useCallback(
-    (id: string, updates: UpdateAppProjectInput) => updateAppProject(id, updates, firebaseUser),
-    [firebaseUser]
+    async (id: string, updates: UpdateAppProjectInput): Promise<void> => {
+      setIsUpdatingProject(true);
+      setError(null);
+      try {
+        await updateAppProject(id, updates, firebaseUser, db);
+        const nowIso = new Date().toISOString();
+        setProjects((prev) =>
+          sortByTimestampDesc(
+            prev.map((p) =>
+              p.id === id
+                ? {
+                    ...p,
+                    ...updates,
+                    updatedAt: nowIso,
+                  }
+                : p
+            )
+          )
+        );
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsUpdatingProject(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const deleteProject = useCallback(
-    (id: string) => deleteAppProject(id, firebaseUser),
-    [firebaseUser]
+    async (id: string): Promise<void> => {
+      setIsDeletingProject(true);
+      setError(null);
+      try {
+        await deleteAppProject(id, firebaseUser, db);
+        setProjects((prev) => prev.filter((p) => p.id !== id));
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsDeletingProject(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const subscribeToProjects = useCallback(
-    (onData: (projects: AppProjectRecord[]) => void) =>
-      subscribeAppProjects(onData, { authReady, user: firebaseUser }),
-    [authReady, firebaseUser]
+    (onData: (records: AppProjectRecord[]) => void) =>
+      subscribeAppProjects(
+        (records) => {
+          setProjects(records);
+          setError(null);
+          onData(records);
+        },
+        {
+          authReady,
+          user: firebaseUser,
+          firestoreDb: db,
+          onError: (err) => setError(extractReadableError(err)),
+        }
+      ),
+    [authReady, db, firebaseUser]
   );
 
   const addLog = useCallback(
-    (input: CreateComplianceLogInput) => addComplianceLog(input, firebaseUser),
-    [firebaseUser]
+    async (input: CreateComplianceLogInput): Promise<ComplianceLogRecord> => {
+      setIsComplianceBusy(true);
+      setError(null);
+      try {
+        return await addComplianceLog(input, firebaseUser, db);
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsComplianceBusy(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const getLog = useCallback(
-    (id: string) => getComplianceLog(id, firebaseUser),
-    [firebaseUser]
+    async (id: string): Promise<ComplianceLogRecord | null> => {
+      setIsComplianceBusy(true);
+      setError(null);
+      try {
+        return await getComplianceLog(id, firebaseUser, db);
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsComplianceBusy(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const listLogs = useCallback(
-    (targetProjectId?: string) => listComplianceLogs(targetProjectId, firebaseUser),
-    [firebaseUser]
+    async (targetProjectId?: string): Promise<ComplianceLogRecord[]> => {
+      setIsComplianceBusy(true);
+      setError(null);
+      try {
+        return await listComplianceLogs(targetProjectId, firebaseUser, db);
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsComplianceBusy(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const updateLog = useCallback(
-    (id: string, updates: UpdateComplianceLogInput) => updateComplianceLog(id, updates, firebaseUser),
-    [firebaseUser]
+    async (id: string, updates: UpdateComplianceLogInput): Promise<void> => {
+      setIsComplianceBusy(true);
+      setError(null);
+      try {
+        await updateComplianceLog(id, updates, firebaseUser, db);
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsComplianceBusy(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const deleteLog = useCallback(
-    (id: string) => deleteComplianceLog(id, firebaseUser),
-    [firebaseUser]
+    async (id: string): Promise<void> => {
+      setIsComplianceBusy(true);
+      setError(null);
+      try {
+        await deleteComplianceLog(id, firebaseUser, db);
+      } catch (err) {
+        setError(extractReadableError(err));
+        throw err;
+      } finally {
+        setIsComplianceBusy(false);
+      }
+    },
+    [db, firebaseUser]
   );
+
   const subscribeToComplianceLogs = useCallback(
     (onData: (logs: ComplianceLogRecord[]) => void, targetProjectId?: string) =>
-      subscribeComplianceLogs(onData, { authReady, user: firebaseUser, projectId: targetProjectId }),
-    [authReady, firebaseUser]
+      subscribeComplianceLogs(onData, {
+        authReady,
+        user: firebaseUser,
+        projectId: targetProjectId,
+        firestoreDb: db,
+        onError: (err) => setError(extractReadableError(err)),
+      }),
+    [authReady, db, firebaseUser]
   );
 
   return useMemo(
     () => ({
+      db,
       firebaseUser,
       authReady,
       isAuthenticated,
@@ -604,10 +845,21 @@ export function useFirestoreDb() {
       projectId,
       databaseId,
       recheckFirestore,
+      // Reactive state & loading / error indicators
+      projects,
+      loading,
+      isFetchingProjects,
+      isAddingProject,
+      isUpdatingProject,
+      isDeletingProject,
+      isComplianceBusy,
+      error,
+      clearError,
       // App development projects CRUD
       addProject,
       getProject,
-      listProjects,
+      getProjects,
+      listProjects: getProjects,
       updateProject,
       deleteProject,
       subscribeToProjects,
@@ -620,6 +872,7 @@ export function useFirestoreDb() {
       subscribeToComplianceLogs,
     }),
     [
+      db,
       firebaseUser,
       authReady,
       isAuthenticated,
@@ -628,9 +881,18 @@ export function useFirestoreDb() {
       projectId,
       databaseId,
       recheckFirestore,
+      projects,
+      loading,
+      isFetchingProjects,
+      isAddingProject,
+      isUpdatingProject,
+      isDeletingProject,
+      isComplianceBusy,
+      error,
+      clearError,
       addProject,
       getProject,
-      listProjects,
+      getProjects,
       updateProject,
       deleteProject,
       subscribeToProjects,
@@ -644,10 +906,13 @@ export function useFirestoreDb() {
   );
 }
 
-// Concise convenience aliases
+export const useProjectsDb = useFirestoreDb;
+
+// Concise standalone exports
 export {
   addAppProject as addProject,
   getAppProject as getProject,
+  listAppProjects as getProjects,
   listAppProjects as listProjects,
   updateAppProject as updateProject,
   deleteAppProject as deleteProject,

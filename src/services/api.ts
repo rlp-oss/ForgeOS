@@ -25,6 +25,11 @@ import {
   EngineAPIKeyStatus,
 } from "../types";
 import { resolveOmegaHubUrl, C2PAManifestRecord } from "../utils/omega";
+import {
+  consultAppWithBrowserOllama,
+  buildAppWithBrowserOllama,
+  coProduceAppWithBrowserOllama,
+} from "./localOllama";
 
 /**
  * Backend API Client using Axios
@@ -256,6 +261,14 @@ export async function scanLicenseCompliance(packages?: string[]): Promise<Licens
 // ==========================================
 
 export async function consultApp(prompt: string): Promise<AppConsultationPlan> {
+  try {
+    const localResult = await consultAppWithBrowserOllama(prompt);
+    if (localResult?.consultation) {
+      return localResult.consultation;
+    }
+  } catch (err) {
+    console.warn("Browser-direct Ollama consult skipped:", err);
+  }
   const res = await api.post<{ success: boolean; consultation: AppConsultationPlan }>(
     "/local-ai/consult-app",
     { prompt }
@@ -279,6 +292,18 @@ export async function buildApp(
   selected_oss: string[],
   target_platform?: string
 ): Promise<GeneratedApp> {
+  try {
+    const localResult = await buildAppWithBrowserOllama({
+      prompt,
+      selected_oss,
+      target_platform,
+    });
+    if (localResult?.app) {
+      return localResult.app;
+    }
+  } catch (err) {
+    console.warn("Browser-direct Ollama build skipped:", err);
+  }
   const res = await api.post<{ success: boolean; data: GeneratedApp }>("/local-ai/build-app", {
     prompt,
     selected_oss,
@@ -509,6 +534,14 @@ export async function coProduceApp(payload: {
   targetPlatform?: string;
   pipelineMode?: string;
 }): Promise<any> {
+  try {
+    const localCoProd = await coProduceAppWithBrowserOllama(payload);
+    if (localCoProd?.success && localCoProd.final_app) {
+      return localCoProd;
+    }
+  } catch (err) {
+    console.warn("Browser-direct Ollama co-produce skipped:", err);
+  }
   const res = await api.post("/ai/co-produce", payload);
   return res.data;
 }

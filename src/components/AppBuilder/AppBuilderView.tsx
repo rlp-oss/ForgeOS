@@ -22,6 +22,13 @@ import { WorkflowPipelineModal } from "./WorkflowPipelineModal";
 import { SelfHealingRunnerModal } from "./SelfHealingRunnerModal";
 import { GitHubExportModal } from "./GitHubExportModal";
 import { buildApp, consultApp, backupWorkflowSnapshot } from "../../services/api";
+import {
+  probeBrowserOllama,
+  saveOllamaModel,
+  getSavedOllamaModel,
+  type BrowserOllamaStatus,
+} from "../../services/localOllama";
+import { safeLocalStorage } from "../../utils/storage";
 
 import {
   Sparkles,
@@ -93,21 +100,21 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   selectedGlobalProject,
   onClearSelectedProject,
 }) => {
-  // Initialize state from localStorage if available
+  // Initialize state from safeLocalStorage if available
   const [stage, setStage] = useState<BuilderStage>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.STAGE);
+    const saved = safeLocalStorage.getItem(STORAGE_KEYS.STAGE);
     return (saved as BuilderStage) || "prompt";
   });
 
   const [prompt, setPrompt] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_KEYS.PROMPT) || "";
+    return safeLocalStorage.getItem(STORAGE_KEYS.PROMPT) || "";
   });
 
   const [targetPlatform] = useState("React 19 + TypeScript + Tailwind CSS");
 
   const [consultationPlan, setConsultationPlan] = useState<AppConsultationPlan | null>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEYS.CONSULTATION);
+      const saved = safeLocalStorage.getItem(STORAGE_KEYS.CONSULTATION);
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -116,7 +123,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
 
   const [currentApp, setCurrentApp] = useState<GeneratedApp>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEYS.APP);
+      const saved = safeLocalStorage.getItem(STORAGE_KEYS.APP);
       return saved ? JSON.parse(saved) : SAMPLE_GENERATED_APP;
     } catch {
       return SAMPLE_GENERATED_APP;
@@ -124,13 +131,13 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   });
 
   const [activeViewMode, setActiveViewMode] = useState<"preview" | "code">(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.VIEW_MODE);
+    const saved = safeLocalStorage.getItem(STORAGE_KEYS.VIEW_MODE);
     return (saved as "preview" | "code") || "preview";
   });
 
   const [savedIdeasHistory, setSavedIdeasHistory] = useState<SavedIdeaRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEYS.HISTORY);
+      const saved = safeLocalStorage.getItem(STORAGE_KEYS.HISTORY);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -139,6 +146,28 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
 
   const [isConsulting, setIsConsulting] = useState(false);
   const [isBuilding, setIsBuilding] = useState(false);
+  const [builderError, setBuilderError] = useState<string | null>(null);
+  const [ollamaStatus, setOllamaStatus] = useState<BrowserOllamaStatus | null>(null);
+  const [isProbingOllama, setIsProbingOllama] = useState(false);
+  const [selectedOllamaModel, setSelectedOllamaModel] = useState<string>(() => getSavedOllamaModel() || "");
+
+  const checkBrowserOllama = async () => {
+    setIsProbingOllama(true);
+    try {
+      const status = await probeBrowserOllama(1800);
+      setOllamaStatus(status);
+      if (status.selectedModel) {
+        setSelectedOllamaModel(status.selectedModel);
+        saveOllamaModel(status.selectedModel);
+      }
+    } finally {
+      setIsProbingOllama(false);
+    }
+  };
+
+  useEffect(() => {
+    checkBrowserOllama();
+  }, []);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isWorkflowMemoryModalOpen, setIsWorkflowMemoryModalOpen] = useState(false);
   const [isMultiEngineModalOpen, setIsMultiEngineModalOpen] = useState(false);
@@ -152,7 +181,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
 
   const [guardrailState, setGuardrailState] = useState<DeploymentGuardrailState>(() => {
     try {
-      const saved = localStorage.getItem("forgeos_guardrail_state");
+      const saved = safeLocalStorage.getItem("forgeos_guardrail_state");
       return saved ? JSON.parse(saved) : INITIAL_GUARDRAIL_STATE;
     } catch {
       return INITIAL_GUARDRAIL_STATE;
@@ -161,7 +190,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
 
   const handleUpdateGuardrailState = (newState: DeploymentGuardrailState) => {
     setGuardrailState(newState);
-    localStorage.setItem("forgeos_guardrail_state", JSON.stringify(newState));
+    safeLocalStorage.setItem("forgeos_guardrail_state", JSON.stringify(newState));
     triggerAutoSavePing();
   };
 
@@ -177,40 +206,40 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     if (!selectedGlobalProject) return;
     const nextPrompt = selectedGlobalProject.prompt || selectedGlobalProject.description || selectedGlobalProject.name;
     setPrompt(nextPrompt);
-    localStorage.setItem(STORAGE_KEYS.PROMPT, nextPrompt);
+    safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, nextPrompt);
 
     if (selectedGlobalProject.consultationPlan) {
       setConsultationPlan(selectedGlobalProject.consultationPlan);
-      localStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(selectedGlobalProject.consultationPlan));
+      safeLocalStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(selectedGlobalProject.consultationPlan));
     }
 
     if (selectedGlobalProject.generatedApp) {
       setCurrentApp(selectedGlobalProject.generatedApp);
-      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(selectedGlobalProject.generatedApp));
+      safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(selectedGlobalProject.generatedApp));
       setStage("built");
-      localStorage.setItem(STORAGE_KEYS.STAGE, "built");
+      safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "built");
     } else if (selectedGlobalProject.consultationPlan) {
       setStage("consultation");
-      localStorage.setItem(STORAGE_KEYS.STAGE, "consultation");
+      safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "consultation");
     } else {
       setStage("prompt");
-      localStorage.setItem(STORAGE_KEYS.STAGE, "prompt");
+      safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "prompt");
     }
 
     onClearSelectedProject?.();
   }, [selectedGlobalProject, onClearSelectedProject]);
 
   const [lastSavedTime, setLastSavedTime] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_KEYS.LAST_SAVED) || "just now";
+    return safeLocalStorage.getItem(STORAGE_KEYS.LAST_SAVED) || "just now";
   });
   const [justSavedNotification, setJustSavedNotification] = useState(false);
 
   // Handle application produced via Multi-AI consensus
   const handleAppCoProduced = (app: GeneratedApp, consensusInfo?: any) => {
     setCurrentApp(app);
-    localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(app));
+    safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(app));
     setStage("built");
-    localStorage.setItem(STORAGE_KEYS.STAGE, "built");
+    safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "built");
     triggerAutoSavePing();
 
     // Auto-backup to workflow memory ledger
@@ -228,7 +257,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   const handleApplyVideoBugFix = (fixedApp: GeneratedApp, fixSummary: string) => {
     if (fixedApp) {
       setCurrentApp(fixedApp);
-      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(fixedApp));
+      safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(fixedApp));
     }
     triggerAutoSavePing();
 
@@ -243,25 +272,23 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     }).catch((err) => console.warn("Auto-backup failed:", err));
   };
 
-
-
   // Restore snapshot from the Account Database Workflow Memory ledger
   const handleRestoreWorkflowSnapshot = (snapshot: WorkflowMemoryRecord) => {
     setPrompt(snapshot.prompt);
-    localStorage.setItem(STORAGE_KEYS.PROMPT, snapshot.prompt);
+    safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, snapshot.prompt);
 
     if (snapshot.consultation_plan) {
       setConsultationPlan(snapshot.consultation_plan);
-      localStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(snapshot.consultation_plan));
+      safeLocalStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(snapshot.consultation_plan));
     }
 
     if (snapshot.generated_app) {
       setCurrentApp(snapshot.generated_app);
-      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(snapshot.generated_app));
+      safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(snapshot.generated_app));
     }
 
     setStage(snapshot.stage);
-    localStorage.setItem(STORAGE_KEYS.STAGE, snapshot.stage);
+    safeLocalStorage.setItem(STORAGE_KEYS.STAGE, snapshot.stage);
     triggerAutoSavePing();
   };
 
@@ -274,7 +301,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   const triggerAutoSavePing = () => {
     const timeStr = getFormattedTime();
     setLastSavedTime(timeStr);
-    localStorage.setItem(STORAGE_KEYS.LAST_SAVED, timeStr);
+    safeLocalStorage.setItem(STORAGE_KEYS.LAST_SAVED, timeStr);
     setJustSavedNotification(true);
     setTimeout(() => setJustSavedNotification(false), 2000);
   };
@@ -282,7 +309,8 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   // 1. Auto-save prompt on change
   const handlePromptChange = (val: string) => {
     setPrompt(val);
-    localStorage.setItem(STORAGE_KEYS.PROMPT, val);
+    if (builderError) setBuilderError(null);
+    safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, val);
     triggerAutoSavePing();
 
     // Also update/record in ideas history if there's meaningful content
@@ -337,21 +365,21 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
         updatedList = [newItem, ...prev.slice(0, 19)]; // Keep latest 20 ideas
       }
 
-      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updatedList));
+      safeLocalStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updatedList));
       return updatedList;
     });
   };
 
   // 3. Auto-save stage changes
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.STAGE, stage);
+    safeLocalStorage.setItem(STORAGE_KEYS.STAGE, stage);
     triggerAutoSavePing();
   }, [stage]);
 
   // 4. Auto-save consultation plan changes
   const handleUpdateConsultation = (updated: AppConsultationPlan) => {
     setConsultationPlan(updated);
-    localStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(updated));
+    safeLocalStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(updated));
     triggerAutoSavePing();
     saveToHistoryLedger(prompt, "consultation", updated, currentApp);
   };
@@ -359,38 +387,38 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   // 5. Auto-save view mode
   const handleViewModeChange = (mode: "preview" | "code") => {
     setActiveViewMode(mode);
-    localStorage.setItem(STORAGE_KEYS.VIEW_MODE, mode);
+    safeLocalStorage.setItem(STORAGE_KEYS.VIEW_MODE, mode);
   };
 
   // Quick Inspiration Starters
   const STARTER_IDEAS = [
     {
-      title: "Social Commerce Storefront",
-      category: "E-Commerce & Direct-Rail",
-      prompt: "A high-performance social commerce storefront with 1-click Omega Direct-Rail (canada-rtr) checkout, 50% Covenant telemetry, and Zustand persistent cart.",
-      icon: ShoppingBag,
-      tag: "Direct-Rail + Zustand",
+      title: "Kanban Task & Sprint Board",
+      category: "Project Management",
+      prompt: "Build a Kanban task board with To Do, In Progress, Review, and Done columns, priority badges, keyword search, and instant task creation.",
+      icon: Layers,
+      tag: "Kanban + Search",
     },
     {
-      title: "Synthesizer & Beat Maker Studio",
-      category: "Audio DSP & WebAudio",
-      prompt: "A multi-track digital audio synthesizer with polyphonic keyboards, step sequencer drum pads, reverb DSP effects, and preset saving.",
-      icon: Music,
-      tag: "Tone.js + WebAudio",
+      title: "Pomodoro Focus Timer & Task Queue",
+      category: "Productivity",
+      prompt: "Build a Pomodoro focus timer with a circular countdown ring, work/break cycle presets, WebAudio chime, and integrated session task checklist.",
+      icon: Clock,
+      tag: "Timer + WebAudio",
     },
     {
-      title: "Personal Fitness & Habit Tracker",
-      category: "Health & Analytics",
-      prompt: "A daily workout and habit tracker with interactive visual progress charts, streak counters, exercise timer, and local data persistence.",
+      title: "Personal Budget & Expense Tracker",
+      category: "Finance & Ledger",
+      prompt: "Build a budget and expense tracker with net balance KPIs, category spending breakdown bars, transaction filtering, and CSV ledger export.",
       icon: Activity,
-      tag: "Recharts + IndexedDB",
+      tag: "Budget + CSV",
     },
     {
-      title: "Client Booking & Appointment Manager",
-      category: "Productivity & SaaS",
-      prompt: "A service booking portal for scheduling appointments, client consultation notes, calendar slot reservations, and automated reminder broadcasts.",
+      title: "Client Booking & Appointment Portal",
+      category: "Scheduling & CRM",
+      prompt: "Build a service booking portal for scheduling client appointments, reserving open time slots, and managing confirmation statuses.",
       icon: CalendarCheck,
-      tag: "DateFns + MagicLink",
+      tag: "Slots + Scheduler",
     },
   ];
 
@@ -399,6 +427,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     const textToUse = customPrompt || prompt;
     if (!textToUse.trim()) return;
 
+    setBuilderError(null);
     setIsConsulting(true);
     try {
       const plan = await consultApp(textToUse);
@@ -407,15 +436,52 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
       setStage("consultation");
 
       // Auto-save plan & prompt
-      localStorage.setItem(STORAGE_KEYS.PROMPT, textToUse);
-      localStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(plan));
-      localStorage.setItem(STORAGE_KEYS.STAGE, "consultation");
+      safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, textToUse);
+      safeLocalStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(plan));
+      safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "consultation");
       triggerAutoSavePing();
       saveToHistoryLedger(textToUse, "consultation", plan, currentApp);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Consultation failed", err);
+      setBuilderError(err?.message || "Failed to analyze your prompt. Please try again.");
     } finally {
       setIsConsulting(false);
+    }
+  };
+
+  // 1b. Direct 1-Click Build (Prompt -> Live App immediately)
+  const handleDirectBuild = async (customPrompt?: string) => {
+    const textToUse = customPrompt || prompt;
+    if (!textToUse.trim()) return;
+
+    setBuilderError(null);
+    setIsBuilding(true);
+    try {
+      const generated = await buildApp(textToUse.trim(), ["react@19", "lucide-react", "tailwindcss"], targetPlatform);
+      setCurrentApp(generated);
+      setPrompt(textToUse);
+      setStage("built");
+      setActiveViewMode("preview");
+
+      safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, textToUse);
+      safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(generated));
+      safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "built");
+      triggerAutoSavePing();
+      saveToHistoryLedger(textToUse, "built", consultationPlan || undefined, generated);
+
+      backupWorkflowSnapshot({
+        milestone_name: `${generated.appName || "Application"} Built`,
+        category: "Code Generation",
+        prompt: textToUse,
+        change_summary: `Direct synthesis generated ${generated.files.length} files (${generated.appCategory || "custom"}).`,
+        stage: "built",
+        generated_app: generated,
+      }).catch(() => undefined);
+    } catch (err: any) {
+      console.error("Direct build failed", err);
+      setBuilderError(err?.message || "Failed to build application from your prompt. Please try again.");
+    } finally {
+      setIsBuilding(false);
     }
   };
 
@@ -423,6 +489,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   const handleSynthesizeApp = async () => {
     if (!consultationPlan) return;
 
+    setBuilderError(null);
     setIsBuilding(true);
     const selectedOss = consultationPlan.curated_oss_stack
       .filter((p) => p.is_selected !== false)
@@ -445,14 +512,14 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
       setActiveViewMode("preview");
 
       // Auto-save built state
-      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(generated));
-      localStorage.setItem(STORAGE_KEYS.STAGE, "built");
+      safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(generated));
+      safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "built");
       triggerAutoSavePing();
       saveToHistoryLedger(prompt, "built", consultationPlan, generated);
 
       // Automatic Account Database Workflow Backup
       backupWorkflowSnapshot({
-        milestone_name: `${generated.appName || 'Application'} Synthesized`,
+        milestone_name: `${generated.appName || "Application"} Synthesized`,
         category: "Code Generation",
         prompt: enrichedPrompt,
         change_summary: `Synthesized with ${selectedOss.length} OSS packages and ${generated.files.length} code files.`,
@@ -461,50 +528,9 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
         generated_app: generated,
         author: "codygermain032@gmail.com",
       }).catch((e) => console.log("Workflow backup auto-synced:", e));
-    } catch (err) {
-      console.warn("App build API timeout or error, synthesizing from architectural plan:", err);
-      // Construct rich synthesized app from the consultation plan
-      const dynamicBuiltApp: GeneratedApp = {
-        appName: consultationPlan.interpreted_title || "Synthesized Web Workspace",
-        summary: consultationPlan.vision_summary || `Application customized for: ${consultationPlan.user_initial_prompt}`,
-        oss_integrated: selectedOss.length > 0 ? selectedOss : ["zustand", "lucide-react", "zod"],
-        workflow_steps: [
-          { step_name: "Requirements & Vision Analysis", description: "Parsed probing answers & state requirements", status: "completed" },
-          { step_name: "Open Source Stack Resolution", description: `Configured ${selectedOss.length} packages from GitHub`, status: "completed" },
-          { step_name: "Component Assembly & AST", description: "Assembled reactive UI with Tailwind CSS", status: "completed" },
-          { step_name: "Omega Direct-Rail & C2PA Wiring", description: "Integrated canada-rtr checkout signing, webhooks, and 50% Covenant ledger", status: "completed" },
-        ],
-        performance_score: 98,
-        architecture_highlights: [
-          "Local quantized inference runs on standard silicon today; neuromorphic (~20W target) is future R&D.",
-          "High contrast accessible UI with Tailwind CSS utilities.",
-          "Omega Direct-Rail settlement and 50% People's Covenant royalty integration.",
-        ],
-        files: [
-          {
-            filename: "App.tsx",
-            language: "typescript",
-            description: "Main interactive application container",
-            content: `import React, { useState } from 'react';\nimport { Sparkles, Shield, CheckCircle2, CreditCard, RefreshCw } from 'lucide-react';\n\nexport default function App() {\n  const [status, setStatus] = useState('Active');\n  return (\n    <div className="p-6 max-w-4xl mx-auto space-y-4 text-white">\n      <h1 className="text-2xl font-bold">${consultationPlan.interpreted_title || 'Synthesized Application'}</h1>\n      <p className="text-slate-400">${consultationPlan.vision_summary}</p>\n      <div className="p-4 bg-[#121215] border border-white/10 rounded-xl space-y-2">\n        <span className="text-xs font-mono text-emerald-400">● Live Sandbox Active</span>\n      </div>\n    </div>\n  );\n}`,
-          },
-          {
-            filename: "types.ts",
-            language: "typescript",
-            description: "TypeScript interfaces and data contracts",
-            content: `export interface AppState {\n  id: string;\n  status: string;\n  lastUpdated: string;\n}`,
-          },
-        ],
-      };
-
-      setCurrentApp(dynamicBuiltApp);
-      setStage("built");
-      setActiveViewMode("preview");
-
-      // Auto-save built state
-      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(dynamicBuiltApp));
-      localStorage.setItem(STORAGE_KEYS.STAGE, "built");
-      triggerAutoSavePing();
-      saveToHistoryLedger(prompt, "built", consultationPlan, dynamicBuiltApp);
+    } catch (err: any) {
+      console.error("App build API error:", err);
+      setBuilderError(err?.message || "Synthesis service is temporarily unreachable. Please retry.");
     } finally {
       setIsBuilding(false);
     }
@@ -517,27 +543,27 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
       saveToHistoryLedger(prompt, stage, consultationPlan || undefined, currentApp);
     }
     setStage("prompt");
-    localStorage.setItem(STORAGE_KEYS.STAGE, "prompt");
+    safeLocalStorage.setItem(STORAGE_KEYS.STAGE, "prompt");
     triggerAutoSavePing();
   };
 
   // Restore an idea from the saved ideas history
   const handleRestoreIdea = (record: SavedIdeaRecord) => {
     setPrompt(record.prompt);
-    localStorage.setItem(STORAGE_KEYS.PROMPT, record.prompt);
+    safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, record.prompt);
 
     if (record.consultationPlan) {
       setConsultationPlan(record.consultationPlan);
-      localStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(record.consultationPlan));
+      safeLocalStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(record.consultationPlan));
     }
 
     if (record.generatedApp) {
       setCurrentApp(record.generatedApp);
-      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(record.generatedApp));
+      safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(record.generatedApp));
     }
 
     setStage(record.stage);
-    localStorage.setItem(STORAGE_KEYS.STAGE, record.stage);
+    safeLocalStorage.setItem(STORAGE_KEYS.STAGE, record.stage);
     setIsHistoryOpen(false);
     triggerAutoSavePing();
   };
@@ -547,7 +573,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     e.stopPropagation();
     setSavedIdeasHistory((prev) => {
       const filtered = prev.filter((item) => item.id !== id);
-      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(filtered));
+      safeLocalStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(filtered));
       return filtered;
     });
   };
@@ -782,12 +808,12 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {prompt.trim() && (
                   <button
                     onClick={() => {
                       setPrompt("");
-                      localStorage.setItem(STORAGE_KEYS.PROMPT, "");
+                      safeLocalStorage.setItem(STORAGE_KEYS.PROMPT, "");
                       triggerAutoSavePing();
                     }}
                     className="text-xs text-slate-500 hover:text-slate-300 px-2.5 py-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
@@ -816,17 +842,36 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
                   <span className="hidden sm:inline">Local AI</span> Studio
                 </button>
 
+                <button
+                  id="btn-direct-build-app"
+                  onClick={() => handleDirectBuild()}
+                  disabled={isBuilding || isConsulting || !prompt.trim()}
+                  className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-black font-mono font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-[0_0_20px_rgba(16,185,129,0.25)] transition-all cursor-pointer uppercase tracking-wider"
+                  title="Skip tailoring questions and build the interactive app right away"
+                >
+                  {isBuilding ? (
+                    <>
+                      <Cpu className="w-4 h-4 animate-spin text-black" />
+                      <span>Building App...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="w-4 h-4 text-black" />
+                      <span>Build App Now</span>
+                    </>
+                  )}
+                </button>
 
                 <button
                   id="btn-find-app-solution"
                   onClick={() => handleStartConsultation()}
-                  disabled={isConsulting || !prompt.trim()}
-                  className="bg-teal-500 hover:bg-teal-400 disabled:opacity-40 text-black font-mono font-bold text-xs sm:text-sm px-6 py-2.5 rounded-xl flex items-center gap-2 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all cursor-pointer uppercase tracking-wider"
+                  disabled={isConsulting || isBuilding || !prompt.trim()}
+                  className="bg-teal-500 hover:bg-teal-400 disabled:opacity-40 text-black font-mono font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all cursor-pointer uppercase tracking-wider"
                 >
                   {isConsulting ? (
                     <>
                       <Cpu className="w-4 h-4 animate-spin text-black" />
-                      <span>Analyzing & Sourcing Repos...</span>
+                      <span>Architecting...</span>
                     </>
                   ) : (
                     <>
@@ -835,8 +880,68 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
                     </>
                   )}
                 </button>
-
               </div>
+            </div>
+            {builderError && (
+              <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-mono text-left">
+                {builderError}
+              </div>
+            )}
+
+            {/* Browser-Direct PC Ollama Loopback Bar (127.0.0.1:11434) */}
+            <div className="mt-3 pt-3 border-t border-subtle/60 px-2 flex flex-wrap items-center justify-between gap-2 text-left">
+              <div className="flex items-center gap-2 flex-wrap">
+                {ollamaStatus?.reachable && ollamaStatus.models.length > 0 ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>PC Ollama Connected (127.0.0.1:11434)</span>
+                    </span>
+                    <select
+                      aria-label="Select local Ollama model"
+                      value={selectedOllamaModel}
+                      onChange={(e) => {
+                        setSelectedOllamaModel(e.target.value);
+                        saveOllamaModel(e.target.value);
+                      }}
+                      className="bg-[#121215] border border-teal-500/30 rounded-lg px-2.5 py-1 text-[11px] font-mono text-teal-200 focus:outline-none focus:border-teal-400 cursor-pointer"
+                    >
+                      {ollamaStatus.models.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : ollamaStatus?.reachable ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                    <Cpu className="w-3.5 h-3.5 text-amber-400" />
+                    <span>
+                      PC Ollama reachable, 0 models pulled — click download in Ollama Desktop (e.g. qwen3.5:4b) or run{" "}
+                      <code className="text-amber-200">ollama pull deepseek-r1:7b</code>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+                    <Cpu className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span>
+                      Browser → PC Ollama (<code className="text-slate-300">127.0.0.1:11434</code>) blocked/offline. On Windows, set{" "}
+                      <code className="text-teal-300">OLLAMA_ORIGINS=*</code> &amp; restart Ollama to use local/cloud models directly, or use built-in Cleanroom Synthesizer.
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={checkBrowserOllama}
+                disabled={isProbingOllama}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-subtle text-[11px] font-mono text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                title="Probe http://127.0.0.1:11434/api/tags directly from your browser"
+              >
+                <RefreshCw className={`w-3 h-3 ${isProbingOllama ? "animate-spin text-teal-400" : ""}`} />
+                <span>{isProbingOllama ? "Checking..." : "Check PC Ollama"}</span>
+              </button>
             </div>
           </div>
 
@@ -890,14 +995,21 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   // ==========================================
   if (stage === "consultation" && consultationPlan) {
     return (
-      <AppConsultationView
-        consultation={consultationPlan}
-        onUpdateConsultation={handleUpdateConsultation}
-        onSynthesizeApp={handleSynthesizeApp}
-        onResetPrompt={handleResetToPrompt}
-        isBuilding={isBuilding}
-        lastSavedTime={lastSavedTime}
-      />
+      <div className="space-y-4">
+        {builderError && (
+          <div className="max-w-4xl mx-auto px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-mono">
+            {builderError}
+          </div>
+        )}
+        <AppConsultationView
+          consultation={consultationPlan}
+          onUpdateConsultation={handleUpdateConsultation}
+          onSynthesizeApp={handleSynthesizeApp}
+          onResetPrompt={handleResetToPrompt}
+          isBuilding={isBuilding}
+          lastSavedTime={lastSavedTime}
+        />
+      </div>
     );
   }
 
@@ -1174,7 +1286,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
         currentApp={currentApp}
         onApplyFix={(fixedApp, fixSummary) => {
           setCurrentApp(fixedApp);
-          localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(fixedApp));
+          safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(fixedApp));
           backupWorkflowSnapshot({
             milestone_name: `Verification Pass: ${fixedApp.appName}`,
             category: "Autonomous Verification",
@@ -1194,7 +1306,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
         currentApp={currentApp}
         onApplyHybridUpgrade={(upgradedApp, message) => {
           setCurrentApp(upgradedApp);
-          localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(upgradedApp));
+          safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(upgradedApp));
           backupWorkflowSnapshot({
             milestone_name: `Hybrid Upgrade: ${upgradedApp.appName}`,
             category: "Industry Problem Solver",
@@ -1212,7 +1324,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
         guardrailState={guardrailState}
         onUpdateGuardrailState={handleUpdateGuardrailState}
         testers={[]}
-        appName={currentApp.appName || "ReForgeOS"}
+        appName={currentApp.appName || "ForgeOS"}
       />
 
       {/* Autonomous Runtime Self-Healing Engine Modal */}
@@ -1222,7 +1334,7 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
         currentApp={currentApp}
         onApplyHealedApp={(healedApp, summary) => {
           setCurrentApp(healedApp);
-          localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(healedApp));
+          safeLocalStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(healedApp));
           backupWorkflowSnapshot({
             milestone_name: `Self-Healing Auto-Patch: ${healedApp.appName}`,
             category: "Self-Healing Engine",

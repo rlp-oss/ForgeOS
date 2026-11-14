@@ -579,8 +579,8 @@ export const INITIAL_BROADCASTS: BroadcastMessage[] = [
   {
     id: "bc-1",
     target_app: "All Apps",
-    subject: "Welcome to ReForgeOS Omega Protocol v3.0.0-cleanroom",
-    content: "Welcome to the ReForgeOS contributor network! You have access to our newest builds of ShareShop Pro and Lyria Studio. Please verify C2PA export digests, test Omega Direct-Rail (canada-rtr) sessions, and use the Contributor Reset action when testing lifecycle transitions.",
+    subject: "Welcome to ForgeOS Omega Protocol v3.0.0-cleanroom",
+    content: "Welcome to the ForgeOS contributor network! You have access to our newest builds of ShareShop Pro and Lyria Studio. Please verify C2PA export digests, test Omega Direct-Rail (canada-rtr) sessions, and use the Contributor Reset action when testing lifecycle transitions.",
     priority: "Feature Update",
     sent_at: "Feb 16, 2025 • 09:00 AM",
     recipients_count: 5,

@@ -1,6 +1,6 @@
 export const OMEGA_APP_ID = "forge-os" as const;
-export const OMEGA_APP_NAME = "ReForgeOS" as const;
-export const OMEGA_CLEANROOM_CODE = "FT-ETHIC-FORGEOS-2026" as const;
+export const OMEGA_APP_NAME = "ForgeOS" as const;
+export const OMEGA_CLEANROOM_CODE = "FT-ETHIC-FORGEOS-APPBUILDER-2026" as const;
 export const OMEGA_SDK_VERSION = "3.0.0-cleanroom" as const;
 export const DEFAULT_OMEGA_HUB_URL = "https://human-initiative-omega-799079571356.us-west1.run.app";
 export const DEFAULT_CORRIDOR = "Global Pool C ($FOOD / $MED)";
@@ -135,7 +135,7 @@ export async function signDeliverableC2PA(payload: {
 }): Promise<C2PAManifestRecord> {
   const signedAt = new Date().toISOString();
   const corridor = payload.corridor || DEFAULT_CORRIDOR;
-  const author = payload.author || "ReForgeOS Builder";
+  const author = payload.author || "ForgeOS Builder";
   const canonicalPayload = JSON.stringify({
     appId: OMEGA_APP_ID,
     code: OMEGA_CLEANROOM_CODE,

@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
+import type { Firestore } from "firebase/firestore";
 import {
   auth,
+  db,
   FIREBASE_DB_NAME,
   firebaseConfig,
   signInWithGooglePopup,
@@ -10,6 +12,7 @@ import {
 } from "../services/firebase";
 
 interface FirebaseContextValue {
+  db: Firestore;
   firebaseUser: User | null;
   authReady: boolean;
   firestoreOnline: boolean;
@@ -57,6 +60,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   return (
     <FirebaseContext.Provider
       value={{
+        db,
         firebaseUser,
         authReady,
         firestoreOnline,

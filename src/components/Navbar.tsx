@@ -272,13 +272,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
         <div className="whitespace-nowrap">
           <div className="flex items-center gap-2">
-            <span className="font-serif italic text-xl tracking-wide text-white">ReForgeOS</span>
+            <span className="font-serif italic text-xl tracking-wide text-white">ForgeOS</span>
             <span className="hidden 2xl:inline text-[9px] uppercase font-mono tracking-widest px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-400 border border-teal-500/20">
               v3.0.0-cleanroom
             </span>
           </div>
           <p className="hidden 2xl:block text-[10px] text-slate-500 font-mono tracking-tight">
-            FT-ETHIC-FORGEOS-2026 • H.U.M.A.N. FLEET
+            FT-ETHIC-FORGEOS-APPBUILDER-2026 • H.U.M.A.N. FLEET
           </p>
         </div>
       </div>

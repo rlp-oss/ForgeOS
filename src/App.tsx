@@ -19,6 +19,7 @@ import {
 } from "./data/initialData";
 import { getTesters, getFeedback, getBroadcasts, getWorkflowHistory } from "./services/api";
 import { useFirestoreDb, type AppProjectRecord } from "./services/db";
+import { safeLocalStorage, safeSessionStorage } from "./utils/storage";
 import { Navbar } from "./components/Navbar";
 import { AppBuilderView } from "./components/AppBuilder/AppBuilderView";
 import { CodeEnhancerModal } from "./components/AppBuilder/CodeEnhancerModal";
@@ -40,7 +41,7 @@ export function App() {
   const { subscribeToProjects } = useFirestoreDb();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
     try {
-      const saved = localStorage.getItem("forgeos_auth_user");
+      const saved = safeLocalStorage.getItem("forgeos_auth_user");
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -62,7 +63,7 @@ export function App() {
     } catch {
       // ignore
     }
-    return !localStorage.getItem("forgeos_auth_user") && !sessionStorage.getItem("forgeos_guest_mode");
+    return !safeLocalStorage.getItem("forgeos_auth_user") && !safeSessionStorage.getItem("forgeos_guest_mode");
   });
 
   const [activeTab, setActiveTab] = useState<NavigationTab>("builder");
@@ -111,7 +112,7 @@ export function App() {
     }
 
     try {
-      const activeRaw = localStorage.getItem("forgeos_builder_app");
+      const activeRaw = safeLocalStorage.getItem("forgeos_builder_app");
       if (activeRaw) {
         const activeApp = JSON.parse(activeRaw) as GeneratedApp;
         if (activeApp?.appName) {
@@ -119,7 +120,7 @@ export function App() {
             id: "active-builder-app",
             name: activeApp.appName,
             description: activeApp.summary,
-            prompt: localStorage.getItem("forgeos_builder_prompt") || activeApp.summary,
+            prompt: safeLocalStorage.getItem("forgeos_builder_prompt") || activeApp.summary,
             source: "active",
             stage: "built",
             ossPackages: activeApp.oss_integrated,
@@ -128,7 +129,7 @@ export function App() {
         }
       }
 
-      const historyRaw = localStorage.getItem("forgeos_saved_ideas_history");
+      const historyRaw = safeLocalStorage.getItem("forgeos_saved_ideas_history");
       if (historyRaw) {
         const ideas = JSON.parse(historyRaw) as SavedIdeaRecord[];
         for (const idea of ideas) {
@@ -201,14 +202,14 @@ export function App() {
         is_logged_in: true,
       };
       setCurrentUser(syncedUser);
-      localStorage.setItem("forgeos_auth_user", JSON.stringify(syncedUser));
+      safeLocalStorage.setItem("forgeos_auth_user", JSON.stringify(syncedUser));
       setShowSignInView(false);
     }
   }, [firebaseUser]);
 
   const handleSignIn = (user: AuthUser) => {
     setCurrentUser(user);
-    localStorage.setItem("forgeos_auth_user", JSON.stringify(user));
+    safeLocalStorage.setItem("forgeos_auth_user", JSON.stringify(user));
     setShowSignInView(false);
     showToast(`Welcome back, ${user.name}! Creator Console & Royalty Stream Online.`);
   };
@@ -216,13 +217,13 @@ export function App() {
   const handleSignOut = async () => {
     await signOutFirebase().catch(() => undefined);
     setCurrentUser(null);
-    localStorage.removeItem("forgeos_auth_user");
-    sessionStorage.removeItem("forgeos_guest_mode");
+    safeLocalStorage.removeItem("forgeos_auth_user");
+    safeSessionStorage.removeItem("forgeos_guest_mode");
     setShowSignInView(true);
   };
 
   const handleEnterAsGuest = () => {
-    sessionStorage.setItem("forgeos_guest_mode", "true");
+    safeSessionStorage.setItem("forgeos_guest_mode", "true");
     setShowSignInView(false);
     showToast("Entered workspace as Guest. Sign in anytime to claim package royalties.");
   };
@@ -237,7 +238,7 @@ export function App() {
       const sessionId = params.get("session_id");
       if (omegaStatus === "success") {
         const unlockedPlan = tier || "pro_covenant";
-        localStorage.setItem(
+        safeLocalStorage.setItem(
           "forgeos_omega_plan",
           JSON.stringify({
             plan: unlockedPlan,
@@ -446,9 +447,9 @@ export function App() {
       {!isEmbedMode && (
         <footer className="h-8 bg-teal-500 text-[#0A0A0B] flex items-center justify-between px-4 sm:px-8 text-[10px] font-mono font-bold uppercase tracking-widest border-t border-teal-400">
           <div className="flex items-center gap-3">
-            <span>REFORGE.OS OMEGA PROTOCOL v3.0.0-cleanroom</span>
+            <span>FORGEOS OMEGA PROTOCOL v3.0.0-cleanroom</span>
             <span className="hidden md:inline text-[#0A0A0B]/60">•</span>
-            <span className="hidden md:inline text-[#0A0A0B]/80 font-medium">FT-ETHIC-FORGEOS-2026</span>
+            <span className="hidden md:inline text-[#0A0A0B]/80 font-medium">FT-ETHIC-FORGEOS-APPBUILDER-2026</span>
           </div>
           <div className="flex items-center gap-4">
             <span className="hidden sm:inline">RAIL: CANADA-RTR / POOL C ($FOOD/$MED)</span>
@@ -489,9 +490,9 @@ export function App() {
         isOpen={isMultiEngineModalOpen}
         onClose={() => setIsMultiEngineModalOpen(false)}
         onAppCoProduced={(app) => {
-          localStorage.setItem("forgeos_builder_app", JSON.stringify(app));
-          localStorage.setItem("forgeos_builder_stage", "built");
-          localStorage.setItem("forgeos_builder_prompt", app.summary || app.appName);
+          safeLocalStorage.setItem("forgeos_builder_app", JSON.stringify(app));
+          safeLocalStorage.setItem("forgeos_builder_stage", "built");
+          safeLocalStorage.setItem("forgeos_builder_prompt", app.summary || app.appName);
           setActiveTab("builder");
           window.location.reload();
         }}

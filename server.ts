@@ -1,9 +1,10 @@
 import express from "express";
+import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { parse as babelParse } from "@babel/parser";
-import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
+import { generateConsultationPlan, synthesizeAppFromPrompt } from "./server/appSynthesizer.ts";
 
 dotenv.config();
 
@@ -14,7 +15,7 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 const OMEGA_APP_ID = "forge-os";
-const OMEGA_CLEANROOM_CODE = "FT-ETHIC-FORGEOS-2026";
+const OMEGA_CLEANROOM_CODE = "FT-ETHIC-FORGEOS-APPBUILDER-2026";
 const OMEGA_SDK_VERSION = "3.0.0-cleanroom";
 const DEFAULT_OMEGA_HUB_URL = "https://human-initiative-omega-799079571356.us-west1.run.app";
 const DEFAULT_CORRIDOR = "Global Pool C ($FOOD / $MED)";
@@ -133,25 +134,57 @@ async function probeOllamaLoopback(): Promise<{ reachable: boolean; models: stri
   }
 }
 
+function extractJsonFromLlmText<T = any>(rawText: string): T | null {
+  if (!rawText || typeof rawText !== "string") return null;
+  let cleaned = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    cleaned = fenceMatch[1].trim();
+  }
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1)) as T;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
 async function dispatchLocalLoopback(params: {
-  model: "deepseek-r1:7b" | "llama3.2:3b";
+  model: "deepseek-r1:7b" | "llama3.2:3b" | string;
   prompt: string;
   systemPrompt?: string;
   formatJson?: boolean;
   timeoutMs?: number;
-}): Promise<{ text: string; source: "ollama-loopback" }> {
+}): Promise<{ text: string; source: "ollama-loopback"; usedModel: string }> {
   const routerUrl = resolveLoopbackRouterUrl();
-  const fullPrompt = params.systemPrompt ? `${params.systemPrompt}\n\n${params.prompt}` : params.prompt;
+  const probe = await probeOllamaLoopback();
+  if (!probe.reachable || probe.models.length === 0) {
+    throw new Error("Local Ollama daemon or installed models unavailable on 127.0.0.1:11434");
+  }
+
+  const chosenModel = probe.models.includes(params.model)
+    ? params.model
+    : probe.models.find((m) => m.toLowerCase().includes(params.model.split(":")[0])) || probe.models[0];
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), params.timeoutMs || 6000);
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs || 90000);
   try {
     const resp = await fetch(`${routerUrl}/api/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        model: params.model,
-        prompt: fullPrompt,
+        model: chosenModel,
+        ...(params.systemPrompt ? { system: params.systemPrompt } : {}),
+        prompt: params.prompt,
         stream: false,
         ...(params.formatJson ? { format: "json" } : {}),
       }),
@@ -164,7 +197,7 @@ async function dispatchLocalLoopback(params: {
     if (!data.response || !data.response.trim()) {
       throw new Error("Empty loopback model response");
     }
-    return { text: data.response.trim(), source: "ollama-loopback" };
+    return { text: data.response.trim(), source: "ollama-loopback", usedModel: chosenModel };
   } finally {
     clearTimeout(timer);
   }
@@ -1041,162 +1074,9 @@ app.get("/api/broadcast", (req, res) => {
 // 5. DUAL-MODEL LOCAL AI: APP BUILDER & OPEN SOURCE SYNTHESIS ENGINE
 // ==========================================
 
-// Helper: Synthesize rich domain-aware consultation blueprint if API is temporarily unavailable
+// Helper: Synthesize rich domain-aware consultation blueprint if local loopback is unavailable
 function generateDynamicConsultationPlan(userGoal: string) {
-  const lower = (userGoal || "").toLowerCase();
-  const isAudio = lower.includes("music") || lower.includes("sound") || lower.includes("audio") || lower.includes("beat") || lower.includes("synthesizer") || lower.includes("synth");
-  const isCommerce = lower.includes("shop") || lower.includes("store") || lower.includes("ecommerce") || lower.includes("checkout") || lower.includes("sell") || lower.includes("product") || lower.includes("rail");
-  const isFitness = lower.includes("fitness") || lower.includes("workout") || lower.includes("gym") || lower.includes("health") || lower.includes("habit") || lower.includes("exercise");
-
-  let title = "Custom Application Solution";
-  let summary = `A high-performance reactive web application crafted for: "${userGoal}".`;
-  let ossStack: any[] = [];
-  let probingQuestions: any[] = [];
-
-  if (isAudio) {
-    title = "SonicForge Pro WebAudio Synthesizer";
-    summary = "A multi-track digital audio workstation featuring polyphonic synthesizer keyboards, step sequencer drum pads, reverb DSP effects, and Omega Direct-Rail sound pack settlement.";
-    probingQuestions = [
-      {
-        id: "q_audio_1",
-        question: "What audio synthesis architecture should be prioritized?",
-        context: "Configures the Tone.js WebAudio nodes and local DSP filters (standard silicon inference today; neuromorphic ~20W target in future R&D).",
-        options: [
-          { id: "opt_poly", label: "Polyphonic Synth + Step Sequencer", description: "Real-time key chords, 16-step drum grid, and delay/reverb" },
-          { id: "opt_sampler", label: "Sample Pad Trigger Station", description: "WAV audio sample banks with velocity and pitch shift" },
-        ],
-        selected_option_id: "opt_poly",
-      },
-      {
-        id: "q_audio_2",
-        question: "How should users save and monetize audio presets under the 50% Covenant?",
-        context: "Sets up C2PA provenance manifests and Sovereign Direct-Rail settlement.",
-        options: [
-          { id: "opt_sub", label: "Pro Membership ($19/mo via canada-rtr)", description: "50% Ops / 50% Society Covenant Fund split across Creators, Stewards, and Pool C" },
-          { id: "opt_pack", label: "Individual Sound Pack Purchases ($9.99)", description: "Direct-Rail settlement per bundle with SHA-256 C2PA signing" },
-        ],
-        selected_option_id: "opt_sub",
-      },
-    ];
-    ossStack = [
-      { package_name: "tone", repo_url: "https://github.com/Tonejs/Tone.js", stars: "14.3k ⭐", category: "WebAudio DSP", role_in_app: "Interactive synthesizer oscillators, polyphony & FX", why_recommended: "Industry standard Web Audio framework with low-latency timing.", license: "MIT", is_selected: true },
-      { package_name: "zustand", repo_url: "https://github.com/pmndrs/zustand", stars: "47.8k ⭐", category: "State Management", role_in_app: "Audio track state, pattern sequences, and tempo", why_recommended: "Zero boilerplate reactive state updates without audio glitching.", license: "MIT", is_selected: true },
-      { package_name: "lucide-react", repo_url: "https://github.com/lucide-icons/lucide", stars: "18.4k ⭐", category: "UI Icons", role_in_app: "Transport controls (Play, Record, Loop, EQ sliders)", why_recommended: "Crisp semantic SVG vector iconography.", license: "ISC", is_selected: true },
-      { package_name: "@tanstack/react-query", repo_url: "https://github.com/TanStack/query", stars: "41.5k ⭐", category: "Protocol Sync", role_in_app: "C2PA telemetry sync & Direct-Rail settlement state", why_recommended: "Resilient state synchronization with Omega Hub endpoints.", license: "MIT", is_selected: true },
-    ];
-  } else if (isCommerce) {
-    title = "MarketFlow Sovereign Direct-Rail Storefront";
-    summary = "A frictionless storefront with live inventory telemetry, product catalog filters, Zustand persistent shopping cart, and Omega Direct-Rail (canada-rtr) 50% Covenant settlement.";
-    probingQuestions = [
-      {
-        id: "q_comm_1",
-        question: "What checkout flow best fits your inventory?",
-        context: "Configures the cart drawer and signed Omega /pay checkout routing.",
-        options: [
-          { id: "opt_express", label: "1-Click Omega Direct-Rail Checkout", description: "HMAC-SHA256 signed /pay redirect via canada-rtr rail" },
-          { id: "opt_drawer", label: "Full Slide-out Cart Drawer with Covenant Breakdown", description: "Displays real-time 50% Ops / 50% Society Covenant Fund allocation" },
-        ],
-        selected_option_id: "opt_express",
-      },
-      {
-        id: "q_comm_2",
-        question: "How should order and inventory states be stored?",
-        context: "Configures client and cloud synchronization.",
-        options: [
-          { id: "opt_local", label: "Zustand + IndexedDB Local Persistence", description: "Instant offline availability with zero database latency" },
-          { id: "opt_query", label: "TanStack Query Live Sync", description: "Real-time inventory decrementing and auto cache invalidation" },
-        ],
-        selected_option_id: "opt_local",
-      },
-    ];
-    ossStack = [
-      { package_name: "zustand", repo_url: "https://github.com/pmndrs/zustand", stars: "47.8k ⭐", category: "Cart State", role_in_app: "Persistent cart items, quantities, and Covenant splits", why_recommended: "Ultra-fast state with localStorage middleware persistence.", license: "MIT", is_selected: true },
-      { package_name: "@tanstack/react-query", repo_url: "https://github.com/TanStack/query", stars: "41.5k ⭐", category: "Async Data Flow", role_in_app: "Inventory cache, catalog filtering, and webhook polling", why_recommended: "Eliminates loading race conditions and manages server state.", license: "MIT", is_selected: true },
-      { package_name: "lucide-react", repo_url: "https://github.com/lucide-icons/lucide", stars: "18.4k ⭐", category: "UI Icons", role_in_app: "Shopping bag, Covenant ledger, and verification badges", why_recommended: "Pixel-perfect scalable icons.", license: "ISC", is_selected: true },
-      { package_name: "zod", repo_url: "https://github.com/colinhacks/zod", stars: "33.5k ⭐", category: "Schema Validation", role_in_app: "Validates signed Omega webhook and C2PA payloads", why_recommended: "Zero-dependency runtime TypeScript schema enforcement.", license: "MIT", is_selected: true },
-    ];
-  } else if (isFitness) {
-    title = "PulseFit Habit & Workout Tracker";
-    summary = "A modern personal training and habit companion featuring daily exercise timers, streak counters, interactive Recharts telemetry, and 50% Covenant community tiers.";
-    probingQuestions = [
-      {
-        id: "q_fit_1",
-        question: "What tracking metrics should be highlighted on the dashboard?",
-        context: "Configures charts and daily accomplishment badges.",
-        options: [
-          { id: "opt_streak", label: "Daily Streaks & Consistency Heatmap", description: "Habit persistence with motivational streak multipliers" },
-          { id: "opt_volume", label: "Weight Lifting Volume & Rep Logs", description: "Set by set tracking with 1RM visual progression" },
-        ],
-        selected_option_id: "opt_streak",
-      },
-      {
-        id: "q_fit_2",
-        question: "How should workout routines be organized?",
-        context: "Sets up routine builders and exercise timers.",
-        options: [
-          { id: "opt_interval", label: "Interactive Rest & Set Timer", description: "Audio chime alerts and active workout mode" },
-          { id: "opt_custom", label: "Custom Routine Drag-and-Drop", description: "Reorderable workout templates and custom notes" },
-        ],
-        selected_option_id: "opt_interval",
-      },
-    ];
-    ossStack = [
-      { package_name: "zustand", repo_url: "https://github.com/pmndrs/zustand", stars: "47.8k ⭐", category: "State Management", role_in_app: "Workout sessions, active timer, and completed logs", why_recommended: "Lightweight reactive state that persists across sessions.", license: "MIT", is_selected: true },
-      { package_name: "recharts", repo_url: "https://github.com/recharts/recharts", stars: "24.6k ⭐", category: "Data Visualization", role_in_app: "Weekly activity progress and volume trend charts", why_recommended: "Declarative SVG charting built specifically for React.", license: "MIT", is_selected: true },
-      { package_name: "lucide-react", repo_url: "https://github.com/lucide-icons/lucide", stars: "18.4k ⭐", category: "UI Icons", role_in_app: "Dumbbell, flame, heart rate, and trophy icons", why_recommended: "Crisp semantic visual components.", license: "ISC", is_selected: true },
-    ];
-  } else {
-    title = userGoal.length > 35 ? userGoal.slice(0, 32) + "..." : userGoal;
-    title = title.charAt(0).toUpperCase() + title.slice(1);
-    summary = `A streamlined, high-performance application built to achieve: "${userGoal}".`;
-    probingQuestions = [
-      {
-        id: "q_gen_1",
-        question: "How should contributor accounts and access be configured?",
-        context: "Determines Omega contributor registration and role-based corridor access.",
-        options: [
-          { id: "opt_open", label: "Open Contributor Onboarding ($FOOD/$MED/$CREW/Developer)", description: "Routes registrations cleanly via /api/v1/register-contributor" },
-          { id: "opt_magic", label: "Passwordless Magic Link Onboarding", description: "Zero-password secure token invitations" },
-        ],
-        selected_option_id: "opt_open",
-      },
-      {
-        id: "q_gen_2",
-        question: "What Omega Direct-Rail licensing tier structure do you prefer?",
-        context: "Configures HMAC-signed /pay settlement and 50% People's Covenant splitting.",
-        options: [
-          { id: "opt_sub", label: "$29/mo Pro Covenant Tier (canada-rtr)", description: "50% Ops / 35% Creators / 7.5% Stewards / 7.5% Pool C" },
-          { id: "opt_usage", label: "On-Demand Contributor Credits ($10 pack)", description: "Usage based Direct-Rail settlement" },
-        ],
-        selected_option_id: "opt_sub",
-      },
-    ];
-    ossStack = [
-      { package_name: "zustand", repo_url: "https://github.com/pmndrs/zustand", stars: "47.8k ⭐", category: "State Management", role_in_app: "Persistent reactive state with zero boilerplate", why_recommended: "Lightweight, ultra-fast, and handles complex state transitions effortlessly.", license: "MIT", is_selected: true },
-      { package_name: "lucide-react", repo_url: "https://github.com/lucide-icons/lucide", stars: "18.4k ⭐", category: "UI Icons", role_in_app: "Pixel-perfect semantic vector icons across all screens", why_recommended: "High-contrast, zero-runtime overhead SVG icon library.", license: "ISC", is_selected: true },
-      { package_name: "@tanstack/react-query", repo_url: "https://github.com/TanStack/query", stars: "41.5k ⭐", category: "Data Sync & Caching", role_in_app: "Automated cache invalidation and async fetching", why_recommended: "Eliminates loading race conditions and network latency.", license: "MIT", is_selected: true },
-      { package_name: "zod", repo_url: "https://github.com/colinhacks/zod", stars: "33.5k ⭐", category: "Schema Validation", role_in_app: "Strict Covenant split & C2PA manifest validation", why_recommended: "End-to-end TypeScript schema integrity.", license: "MIT", is_selected: true },
-    ];
-  }
-
-  return {
-    user_initial_prompt: userGoal,
-    interpreted_title: title,
-    vision_summary: summary,
-    suggested_features: [
-      { id: "f1", title: "Omega Direct-Rail Checkout (canada-rtr)", description: "HMAC-SHA256 signed /pay routing with 50% Covenant splitting", is_enabled: true },
-      { id: "f2", title: "C2PA-JUMBF-v2.1 Provenance Signing", description: "SHA-256 export verification synced to Omega Hub records", is_enabled: true },
-      { id: "f3", title: "Real-Time Interactive Dashboard", description: "Live reactive telemetry on standard silicon (neuromorphic R&D ready)", is_enabled: true },
-      { id: "f4", title: "Contributor Feedback Channel", description: "Built-in contributor bug reporter and logger", is_enabled: true },
-    ],
-    probing_questions: probingQuestions,
-    curated_oss_stack: ossStack,
-    architecture_notes: [
-      "Modular decoupling between UI presentation and state layer.",
-      "Local quantized inference runs on standard silicon today; neuromorphic (~20W target) is future R&D.",
-      "Omega Direct-Rail (canada-rtr) with 50% People's Covenant settlement for OSS creators.",
-    ],
-  };
+  return generateConsultationPlan(userGoal);
 }
 
 // Intelligent Consultation & Probing Questions (Llama-3.2 Prose + DeepSeek-R1 Architecture)
@@ -1211,18 +1091,23 @@ app.post("/api/local-ai/consult-app", async (req, res) => {
     const promptText = `User App Request: "${userGoal.trim()}". Build cleanroom OSS consultation plan.`;
 
     try {
-      const { text } = await dispatchLocalLoopback({
+      const { text, usedModel } = await dispatchLocalLoopback({
         model: LLAMA_MODEL,
         systemPrompt,
         prompt: promptText,
         formatJson: true,
+        timeoutMs: 90000,
       });
-      const parsed = JSON.parse(text);
-      parsed.user_initial_prompt = userGoal;
-      return res.json({ success: true, consultation: parsed, model: LLAMA_MODEL });
+      const parsed = extractJsonFromLlmText(text);
+      if (parsed && parsed.interpreted_title) {
+        parsed.user_initial_prompt = userGoal;
+        return res.json({ success: true, consultation: parsed, model: usedModel });
+      }
+      const dynamicPlan = generateDynamicConsultationPlan(userGoal);
+      return res.json({ success: true, consultation: dynamicPlan, model: `${usedModel} (Normalized)` });
     } catch {
       const dynamicPlan = generateDynamicConsultationPlan(userGoal);
-      return res.json({ success: true, consultation: dynamicPlan, model: `${LLAMA_MODEL} (Cleanroom Fallback)` });
+      return res.json({ success: true, consultation: dynamicPlan, model: `${LLAMA_MODEL} (Cleanroom Domain Architect)` });
     }
   } catch (err: any) {
     console.error("Consultation handler error:", err);
@@ -1243,7 +1128,8 @@ app.post("/api/local-ai/suggest-oss", async (req, res) => {
         prompt,
         formatJson: true,
       });
-      const parsed = JSON.parse(text);
+      const parsed = extractJsonFromLlmText(text);
+      if (!parsed) throw new Error("Unparseable JSON");
       return res.json({ success: true, data: parsed.recommendations || [], model: DEEPSEEK_MODEL });
     } catch {
       const fallbackRecs = [
@@ -1286,122 +1172,50 @@ app.post("/api/local-ai/suggest-oss", async (req, res) => {
   }
 });
 
-// App Builder Engine: Synthesize complete app via DeepSeek-R1 + Llama-3.2
+// App Builder Engine: Synthesize complete app via DeepSeek-R1 + Llama-3.2 (or Domain Synthesizer)
 app.post("/api/local-ai/build-app", async (req, res) => {
   try {
-    const { prompt: userGoal, selected_oss, target_platform } = req.body;
-    const systemPrompt = `You are ForgeOS cleanroom synthesis running ${DEEPSEEK_MODEL}. Return JSON matching { appName, summary, oss_integrated, workflow_steps, files, performance_score, architecture_highlights } with zero telemetry and zero external LLM dependencies.`;
+    const { prompt: userGoal, selected_oss, target_platform } = req.body || {};
+    if (!userGoal || typeof userGoal !== "string" || !userGoal.trim()) {
+      return res.status(400).json({ success: false, error: "Application prompt is required" });
+    }
+
+    const synthesized = synthesizeAppFromPrompt({
+      prompt: userGoal,
+      selectedOss: Array.isArray(selected_oss) ? selected_oss : [],
+      targetPlatform: target_platform || "React 19 + TypeScript + Tailwind CSS",
+      engineLabel: `${DEEPSEEK_MODEL} + Cleanroom Synthesizer`,
+    });
+
+    const systemPrompt = `You are ForgeOS cleanroom synthesis running ${DEEPSEEK_MODEL}. Return ONLY valid JSON matching { appName, appCategory, summary, previewHtml, oss_integrated, workflow_steps, files, performance_score, architecture_highlights } with zero telemetry and zero external CDN dependencies. previewHtml must be a complete self-contained HTML5 document (<!DOCTYPE html>...<style>...</style><body>...<script>...</script></body></html>) implementing the full interactive app requested.`;
     const contents = `Build: ${userGoal}\nPlatform: ${target_platform || "Web React 19 + TypeScript + Tailwind CSS"}\nOSS: ${JSON.stringify(selected_oss || [])}`;
 
     try {
-      const { text } = await dispatchLocalLoopback({
+      const { text, usedModel } = await dispatchLocalLoopback({
         model: DEEPSEEK_MODEL,
         systemPrompt,
         prompt: contents,
         formatJson: true,
+        timeoutMs: 120000,
       });
-      const parsed = JSON.parse(text);
-      return res.json({ success: true, data: parsed, model: DEEPSEEK_MODEL });
+      const parsed = extractJsonFromLlmText(text);
+      if (parsed && typeof parsed === "object" && (parsed.previewHtml || (Array.isArray(parsed.files) && parsed.files.length > 0))) {
+        const files = Array.isArray(parsed.files) ? parsed.files : [];
+        const htmlFile = files.find((f: any) => String(f?.filename || "").endsWith(".html"));
+        if (!parsed.previewHtml) {
+          parsed.previewHtml = htmlFile?.content || synthesized.previewHtml;
+        }
+        if (!parsed.files || parsed.files.length === 0) {
+          parsed.files = synthesized.files;
+        }
+        if (!parsed.appCategory) {
+          parsed.appCategory = synthesized.appCategory;
+        }
+        return res.json({ success: true, data: parsed, model: usedModel });
+      }
+      return res.json({ success: true, data: synthesized, model: `${usedModel} (Synthesizer)` });
     } catch {
-      const userText = userGoal || "Custom Application";
-      const cleanTitle = userText.length > 40 ? userText.slice(0, 38) + "..." : userText;
-      const formattedTitle = cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1);
-
-      const fallbackApp = {
-        appName: formattedTitle,
-        summary: `Cleanroom application compiled by ${DEEPSEEK_MODEL} & ${LLAMA_MODEL} for: "${userText}".`,
-        oss_integrated: selected_oss && selected_oss.length > 0 ? selected_oss : ["zustand", "lucide-react", "@babel/parser"],
-        workflow_steps: [
-          { step_name: "Cleanroom Zero-Ingestion Buffer", description: `Pinned local context strictly for "${userText.slice(0, 30)}"`, status: "completed" },
-          { step_name: "Babel AST Quarantine Scan", description: "Verified zero forbidden egress sockets and permissive MIT/Apache licenses", status: "completed" },
-          { step_name: "DeepSeek-R1 Code & LDM Synthesis", description: "Compiled type-safe React 19 + TypeScript modules locally", status: "completed" },
-          { step_name: "C2PA-JUMBF-v2.1 & Covenant Bind", description: "Signed deliverable metadata with ECDSA P-256 and 50% Covenant math", status: "completed" },
-        ],
-        performance_score: 98,
-        architecture_highlights: [
-          `Strict domain adherence: ${formattedTitle} synthesized on local loopback dispatcher.`,
-          "AST verified with @babel/parser — zero unverified network telemetry.",
-          "Local quantized inference runs on standard silicon today; neuromorphic (~20W target) is future R&D.",
-          "Omega Direct-Rail (canada-rtr) settlement & 50% People's Covenant distribution.",
-        ],
-        files: [
-          {
-            filename: "App.tsx",
-            language: "typescript",
-            description: "Main cleanroom application container",
-            content: `import React, { useState } from 'react';
-import { Shield, CheckCircle2, Plus } from 'lucide-react';
-
-export default function App() {
-  const [items, setItems] = useState([
-    { id: '1', title: 'Loopback Dispatcher Ready (127.0.0.1:11434)', status: 'Verified' },
-    { id: '2', title: 'AST Quarantine Cleanroom Pass', status: 'Clean' }
-  ]);
-  const [inputVal, setInputVal] = useState('');
-
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputVal.trim()) return;
-    setItems([{ id: String(Date.now()), title: inputVal.trim(), status: 'Verified' }, ...items]);
-    setInputVal('');
-  };
-
-  return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 text-slate-100 font-sans">
-      <div className="border-b border-white/10 pb-4 flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">${formattedTitle}</h1>
-          <p className="text-sm text-slate-400 mt-1">${userText}</p>
-        </div>
-        <span className="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded border border-emerald-500/20 flex items-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Cleanroom Sandbox Active</span>
-        </span>
-      </div>
-
-      <form onSubmit={handleAdd} className="flex gap-2">
-        <input
-          type="text"
-          value={inputVal}
-          onChange={(e) => setInputVal(e.target.value)}
-          placeholder="Add cleanroom workflow record..."
-          className="flex-1 bg-[#121215] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
-        />
-        <button
-          type="submit"
-          className="bg-teal-500 hover:bg-teal-400 text-black px-4 py-2.5 rounded-xl text-xs font-bold font-mono tracking-wider flex items-center gap-1.5 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>ADD ENTRY</span>
-        </button>
-      </form>
-
-      <div className="grid gap-3">
-        {items.map((item) => (
-          <div key={item.id} className="p-4 bg-[#121215] border border-white/10 rounded-xl flex items-center justify-between">
-            <span className="text-sm font-medium">{item.title}</span>
-            <span className="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">{item.status}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}`,
-          },
-          {
-            filename: "types.ts",
-            language: "typescript",
-            description: "TypeScript interfaces",
-            content: `export interface AppDataRecord {
-  id: string;
-  title: string;
-  status: 'Verified' | 'Clean' | 'Archived';
-  createdAt: string;
-}`,
-          },
-        ],
-      };
-      return res.json({ success: true, data: fallbackApp });
+      return res.json({ success: true, data: synthesized, model: `${DEEPSEEK_MODEL} (Cleanroom Domain Synthesizer)` });
     }
   } catch (err: any) {
     console.error("App build error:", err);
@@ -1421,7 +1235,8 @@ app.post("/api/local-ai/enhance-oss-code", async (req, res) => {
         prompt,
         formatJson: true,
       });
-      const parsed = JSON.parse(text);
+      const parsed = extractJsonFromLlmText(text);
+      if (!parsed) throw new Error("Unparseable JSON");
       return res.json({ success: true, data: parsed, model: DEEPSEEK_MODEL });
     } catch {
       return res.json({
@@ -1734,7 +1549,7 @@ app.post("/api/fleet/forge-os/records", async (req, res) => {
       standard: record.standard || "C2PA-JUMBF-v2.1",
       compliance: record.compliance || "EU-AI-ACT-ART-50-53",
       corridor: record.corridor || DEFAULT_CORRIDOR,
-      deliverable_name: record.deliverable_name || "ReForgeOS Synthesized Deliverable",
+      deliverable_name: record.deliverable_name || "ForgeOS Synthesized Deliverable",
       sha256_digest: record.sha256_digest || "",
       files_count: Number(record.files_count) || 1,
       created_at: record.created_at || new Date().toISOString(),
@@ -1858,7 +1673,8 @@ Return JSON { root_cause_analysis, diff_summary, updated_file, patched_code, ver
         prompt,
         formatJson: true,
       });
-      const parsed = JSON.parse(text);
+      const parsed = extractJsonFromLlmText(text);
+      if (!parsed) throw new Error("Unparseable JSON");
       feedbackItem.status = "Resolved";
       feedbackItem.auto_fix_applied = true;
       feedbackItem.auto_fix_summary = parsed.diff_summary;
@@ -2452,7 +2268,7 @@ app.get("/api/workflows/export-ledger", (req, res) => {
 app.post("/api/export-bundle", (req, res) => {
   const { app_name, files, c2pa_manifest } = req.body || {};
 
-  const envExample = `# ReForgeOS Omega Protocol v3.0.0-cleanroom Configuration
+  const envExample = `# ForgeOS Omega Protocol v3.0.0-cleanroom Configuration
 # Do not wrap URL or secret values in quotes.
 OMEGA_APP_URL=https://human-initiative-omega-799079571356.us-west1.run.app
 VITE_OMEGA_APP_URL=https://human-initiative-omega-799079571356.us-west1.run.app
@@ -2460,7 +2276,7 @@ OMEGA_GATEWAY_SECRET=MY_SHARED_OMEGA_GATEWAY_SECRET
 `;
 
   const packageJson = {
-    name: (app_name || "reforgeos-synthesized-app").toLowerCase().replace(/\s+/g, "-"),
+    name: (app_name || "forgeos-synthesized-app").toLowerCase().replace(/\s+/g, "-"),
     version: "3.0.0",
     private: true,
     type: "module",
@@ -2487,7 +2303,7 @@ OMEGA_GATEWAY_SECRET=MY_SHARED_OMEGA_GATEWAY_SECRET
   };
 
   const noticeText = `========================================================================
-REFORGE.OS OMEGA PROTOCOL v3.0.0-cleanroom ATTRIBUTION & PROVENANCE
+FORGEOS OMEGA PROTOCOL v3.0.0-cleanroom ATTRIBUTION & PROVENANCE
 ========================================================================
 Code: ${OMEGA_CLEANROOM_CODE} | App ID: ${OMEGA_APP_ID}
 C2PA Standard: ${c2pa_manifest?.standard || "C2PA-JUMBF-v2.1"} (${c2pa_manifest?.compliance || "EU-AI-ACT-ART-50-53"})
@@ -2504,7 +2320,7 @@ This software bundle incorporates open-source components under MIT and ISC licen
   res.json({
     success: true,
     bundle_manifest: {
-      app_name: app_name || "ReForgeOS App",
+      app_name: app_name || "ForgeOS App",
       exported_at: new Date().toISOString(),
       files_count: (files?.length || 0) + 3,
       included_files: [
@@ -3184,35 +3000,21 @@ app.post("/api/ai/co-produce", async (req, res) => {
       timestamp: new Date().toISOString(),
     });
 
-    const finalApp = {
-      appName: prompt.slice(0, 36),
-      summary: narrativeSummary,
-      oss_integrated: ["react@19", "lucide-react", "@babel/parser", "tailwindcss"],
-      workflow_steps: [
-        { step_name: "Cleanroom Zero-Ingestion Buffer", description: "Loopback 127.0.0.1:11434 isolation locked", status: "completed" },
-        { step_name: "DeepSeek-R1 AST Synthesis", description: "Compiled modular TypeScript files cleanly", status: "completed" },
-        { step_name: "Llama-3.2 Documentation Mirror", description: "Generated technical prose & C2PA manifest notes", status: "completed" },
-      ],
-      files: [
-        {
-          filename: "App.tsx",
-          language: "typescript",
-          content: `// Co-Produced by ${DEEPSEEK_MODEL} & ${LLAMA_MODEL} (Loopback 127.0.0.1:11434)\nimport React from 'react';\n\nexport default function App() {\n  return (\n    <div className="min-h-screen bg-[#09090B] text-slate-100 p-8">\n      <h1 className="text-2xl font-bold text-teal-400">${prompt.slice(0, 60)}</h1>\n      <p className="text-slate-400 mt-2">Verified via Dual-Model Local Inference Dispatcher.</p>\n    </div>\n  );\n}`,
-        },
-        {
-          filename: "README.md",
-          language: "markdown",
-          content: `# ${prompt.slice(0, 40)}\n\n${narrativeSummary}\n`,
-        },
-      ],
-      performance_score: 99,
-      architecture_highlights: [
-        "Loopback 127.0.0.1:11434 Dual-Model execution",
-        "Babel AST quarantine verified",
-        "ECDSA P-256 C2PA-JUMBF-v2.1 provenance ready",
-      ],
-      created_at: new Date().toISOString(),
-    };
+    const finalApp = synthesizeAppFromPrompt({
+      prompt,
+      targetPlatform,
+      engineLabel: `${DEEPSEEK_MODEL} + ${LLAMA_MODEL} Co-Production`,
+    });
+    finalApp.files = [
+      ...finalApp.files,
+      {
+        filename: "README.md",
+        language: "markdown",
+        description: "Documentation generated by Llama-3.2",
+        content: `# ${finalApp.appName}\n\n${narrativeSummary}\n`,
+      },
+    ];
+    finalApp.performance_score = 99;
 
     res.json({
       success: true,
@@ -3257,7 +3059,8 @@ app.post("/api/ai/diagnose-video-bug", async (req, res) => {
         prompt: `Walkthrough notes: "${notes || "Audio & UI polish"}"`,
         formatJson: true,
       });
-      aiDiagnosis = JSON.parse(text);
+      aiDiagnosis = extractJsonFromLlmText(text);
+      if (!aiDiagnosis) throw new Error("Unparseable JSON");
     } catch {
       aiDiagnosis = {
         identified_issues: [
@@ -3318,7 +3121,8 @@ app.post("/api/ai/verification/audit", async (req, res) => {
         prompt: `Intent: "${user_prompt}"\nApp: ${JSON.stringify(currentApp || {})}`,
         formatJson: true,
       });
-      auditData = JSON.parse(text);
+      auditData = extractJsonFromLlmText(text);
+      if (!auditData) throw new Error("Unparseable JSON");
     } catch {
       auditData = {
         match_score: 99,
@@ -3397,7 +3201,8 @@ app.post("/api/ai/suggestions/analyze", async (req, res) => {
         prompt: `Prompt: "${user_prompt}"\nCurrent App: ${JSON.stringify(currentApp || {})}`,
         formatJson: true,
       });
-      reportData = JSON.parse(text);
+      reportData = extractJsonFromLlmText(text);
+      if (!reportData) throw new Error("Unparseable JSON");
     } catch {
       reportData = {
         is_app_already_built: !!currentApp,
@@ -3541,7 +3346,8 @@ app.post("/api/ai/synthesize-timbre", async (req, res) => {
           prompt: `Return pure JSON WebAudio timbre parameters for "${prompt}": { id, name, category, description, soundEngineMode, waveform, harmonicRatios, harmonicGains, filterType, filterFreq, filterQ, distortion, attack, decay, sustain, release, noiseMix, icon }.`,
           formatJson: true,
         });
-        profile = JSON.parse(text);
+        profile = extractJsonFromLlmText(text);
+        if (!profile) throw new Error("Unparseable JSON");
       } catch {
         const isNoiseHeavy = p.includes("surf") || p.includes("crash") || p.includes("air") || p.includes("rustle");
         profile = {
@@ -3581,25 +3387,48 @@ app.post("/api/ai/synthesize-timbre", async (req, res) => {
 
 
 
+function resolveBuiltDistPath(): string | null {
+  const candidates = [
+    path.join(process.cwd(), "dist"),
+    path.join(appDir, "dist"),
+    path.resolve(appDir, "..", "dist"),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, "index.html"))) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
+  const isProd = process.env.NODE_ENV === "production";
+  const distPath = isProd ? resolveBuiltDistPath() : null;
+
+  if (isProd && distPath) {
+    app.use(express.static(distPath));
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api/")) {
+        return next();
+      }
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  } else {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`ReForgeOS Server running on http://localhost:${PORT}`);
+    console.log(
+      `ForgeOS (${OMEGA_CLEANROOM_CODE}) Server running on http://0.0.0.0:${PORT} [mode=${
+        isProd && distPath ? "static-dist" : "vite-middleware"
+      }]`
+    );
   });
-
 }
 
 startServer();

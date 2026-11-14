@@ -375,7 +375,7 @@ export async function saveWorkflowToFirestore(workflow: WorkflowMemoryRecord): P
       prompt: workflow.prompt.slice(0, 8000),
       change_summary: (workflow.change_summary || "").slice(0, 2000),
       stage: workflow.stage,
-      author: (workflow.author || "ReForgeOS Builder").slice(0, 120),
+      author: (workflow.author || "ForgeOS Builder").slice(0, 120),
       backup_hash: (workflow.backup_hash || "").slice(0, 128),
       is_pinned: Boolean(workflow.is_pinned),
       synced_to_cloud: true,

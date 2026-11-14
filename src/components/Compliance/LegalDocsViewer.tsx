@@ -34,24 +34,24 @@ export const LEGAL_DOCS_DATA: LegalDoc[] = [
     title: "Master Software Terms of Service & EULA",
     category: "Terms of Service",
     lastUpdated: "2026-08-17",
-    summary: "Commercial licensing terms, beta tester sandbox disclaimer, IP assignment, and liability limits for apps synthesized with ReForgeOS.",
-    content: `REFORGEOS ENTERPRISE MASTER SOFTWARE TERMS OF SERVICE
+    summary: "Commercial licensing terms, beta tester sandbox disclaimer, IP assignment, and liability limits for apps synthesized with ForgeOS.",
+    content: `FORGEOS ENTERPRISE MASTER SOFTWARE TERMS OF SERVICE
 Last Revised: August 17, 2026
 
 1. ACCEPTANCE OF TERMS
-By accessing, synthesizing, deploying, or testing software applications created through the ReForgeOS Platform ("Platform"), you agree to be bound by these Master Terms of Service. If you are accepting on behalf of an enterprise or organization, you represent and warrant that you have full legal authority.
+By accessing, synthesizing, deploying, or testing software applications created through the ForgeOS Platform ("Platform"), you agree to be bound by these Master Terms of Service. If you are accepting on behalf of an enterprise or organization, you represent and warrant that you have full legal authority.
 
 2. SYNTHESIZED CODE OWNERSHIP & COMMERCIAL FREEDOM
-All code, software artifacts, database schemas, audio DSP modules, and digital architectures synthesized through ReForgeOS are 100% the intellectual property of the account creator. ReForgeOS asserts zero proprietary copyright claim over your synthesized client or backend codebases.
+All code, software artifacts, database schemas, audio DSP modules, and digital architectures synthesized through ForgeOS are 100% the intellectual property of the account creator. ForgeOS asserts zero proprietary copyright claim over your synthesized client or backend codebases.
 
 3. BETA TESTER SANDBOX & RECOVERY GUARANTEE
 Beta tester and contributor access is governed under strict Omega Protocol v3.0.0-cleanroom guardrails. Access to applications in the "Testing Stage" is restricted strictly to designated whitelisted emails. Sovereign Direct-Rail (canada-rtr) settlements follow the 50% People's Covenant (50% Infrastructure & Ops, 35% Pool A Creators, 7.5% Pool B Stewards, 7.5% Pool C $FOOD/$MED).
 
 4. AUTOMATED OPEN-SOURCE COMPLIANCE (OSPO)
-Applications built through ReForgeOS utilize only permissive (MIT, Apache-2.0, BSD-3-Clause, ISC) open-source libraries. Any copyleft dependencies (GPL/AGPL) that could compromise proprietary IP are strictly quarantined and flagged by our automated Work-Checker prior to deployment.
+Applications built through ForgeOS utilize only permissive (MIT, Apache-2.0, BSD-3-Clause, ISC) open-source libraries. Any copyleft dependencies (GPL/AGPL) that could compromise proprietary IP are strictly quarantined and flagged by our automated Work-Checker prior to deployment.
 
 5. LIMITATION OF LIABILITY
-In no event shall ReForgeOS, its maintainers, or infrastructure providers be liable for indirect, incidental, or consequential damages resulting from downtime, container cold-starts, or third-party API rate limits.`,
+In no event shall ForgeOS, its maintainers, or infrastructure providers be liable for indirect, incidental, or consequential damages resulting from downtime, container cold-starts, or third-party API rate limits.`,
   },
   {
     id: "privacy-policy",
@@ -59,14 +59,14 @@ In no event shall ReForgeOS, its maintainers, or infrastructure providers be lia
     category: "Privacy Policy",
     lastUpdated: "2026-08-17",
     summary: "GDPR Article 17 Right-to-be-Forgotten data purge, zero telemetry selling, cookie-less JWT auth, and encryption-at-rest standards.",
-    content: `REFORGEOS GLOBAL PRIVACY POLICY & DATA PROTECTION FRAMEWORK
+    content: `FORGEOS GLOBAL PRIVACY POLICY & DATA PROTECTION FRAMEWORK
 Last Revised: August 17, 2026
 
 1. DATA MINIMIZATION PRINCIPLE
-We adhere strictly to Article 5(1)(c) of the General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA). ReForgeOS collects only data strictly necessary to facilitate tester onboarding, role authentication, and error telemetry.
+We adhere strictly to Article 5(1)(c) of the General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA). ForgeOS collects only data strictly necessary to facilitate tester onboarding, role authentication, and error telemetry.
 
 2. ZERO PROPRIETARY CODE LOGGING OR AI TRAINING
-ReForgeOS does NOT log, store, or train foundational AI models on your private codebases, audio assets, or business logic. All inference executes locally via loopback 127.0.0.1:11434 using DeepSeek-R1 (7B) and Llama-3.2 (3B) under Zero-Ingestion guarantees.
+ForgeOS does NOT log, store, or train foundational AI models on your private codebases, audio assets, or business logic. All inference executes locally via loopback 127.0.0.1:11434 using DeepSeek-R1 (7B) and Llama-3.2 (3B) under Zero-Ingestion guarantees.
 
 3. GDPR RIGHT TO BE FORGOTTEN (ARTICLE 17)
 Every contributor and developer possesses the unilateral right to permanently wipe their profile, feedback submissions, and Omega contributor mapping with a single click in the Compliance Center. Once purged, cryptographic deletion is instantaneous and irreversible.
@@ -76,7 +76,7 @@ Every contributor and developer possesses the unilateral right to permanently wi
 - At Rest: AES-256-GCM hardware-accelerated encryption on all persistent Firestore records and Google Cloud Storage buckets.
 
 5. COOKIE-LESS AUTHENTICATION
-ReForgeOS uses ephemeral Bearer JWT tokens and WebCrypto magic-links, eliminating invasive third-party tracking cookies across all preview iframes.`,
+ForgeOS uses ephemeral Bearer JWT tokens and WebCrypto magic-links, eliminating invasive third-party tracking cookies across all preview iframes.`,
   },
   {
     id: "security-whitepaper",
@@ -84,17 +84,17 @@ ReForgeOS uses ephemeral Bearer JWT tokens and WebCrypto magic-links, eliminatin
     category: "Security Whitepaper",
     lastUpdated: "2026-08-17",
     summary: "Container isolation, port 3000 strict ingress routing, server-side secret isolation, and automated multi-AI consensus review.",
-    content: `REFORGEOS ENTERPRISE SECURITY ARCHITECTURE WHITEPAPER
+    content: `FORGEOS ENTERPRISE SECURITY ARCHITECTURE WHITEPAPER
 Version 2.6 Enterprise Edition
 
 1. STRICT SERVER-SIDE SECRET ISOLATION
 All sensitive server keys and configuration (OMEGA_GATEWAY_SECRET, LOCAL_AI_ROUTER_URL, Firebase Admin SDK credentials) are permanently sequestered in backend server environments (/api/*). Client-side bundles are scanned prior to build via @babel/parser AST quarantine to guarantee zero secret or outbound telemetry exposure.
 
 2. CONTAINER ISOLATION & PORT 3000 INGRESS ROUTING
-ReForgeOS containerizes all microservices inside isolated Google Cloud Run execution boundaries. External traffic is routed through hardened NGINX ingress proxies binding strictly to 0.0.0.0:3000. All auxiliary ports are firewalled by default.
+ForgeOS containerizes all microservices inside isolated Google Cloud Run execution boundaries. External traffic is routed through hardened NGINX ingress proxies binding strictly to 0.0.0.0:3000. All auxiliary ports are firewalled by default.
 
 3. 5-STAGE QUALITY & DEPLOYMENT GUARDRAILS
-Every application created with ReForgeOS is subjected to mandatory quality checks before public release:
+Every application created with ForgeOS is subjected to mandatory quality checks before public release:
 - Planning Gate: Dr. Elena Rostova (Architecture & License Integrity)
 - Developing Gate: Marcus Chen (TypeScript Strictness & Server Secret Safety)
 - Branding Gate: Aria Thorne (WCAG AA Accessibility & Anti-Slop UI)
@@ -102,7 +102,7 @@ Every application created with ReForgeOS is subjected to mandatory quality check
 - Deployment Gate: Soren Lindqvist (Container Port 3000 & Build Validation)
 
 4. MULTI-AI CONSENSUS & CODE AUDITING
-Prior to code compilation, ReForgeOS orchestrates an autonomous Work-Checker agent that audits every generated TypeScript file against the user's prompt requirements to identify edge-case bugs and security regressions.`,
+Prior to code compilation, ForgeOS orchestrates an autonomous Work-Checker agent that audits every generated TypeScript file against the user's prompt requirements to identify edge-case bugs and security regressions.`,
   },
   {
     id: "subprocessors",
@@ -110,7 +110,7 @@ Prior to code compilation, ReForgeOS orchestrates an autonomous Work-Checker age
     category: "Subprocessors",
     lastUpdated: "2026-08-17",
     summary: "Official list of certified cloud infrastructure providers, payment processors, and AI model inference partners.",
-    content: `REFORGEOS AUTHORIZED SUBPROCESSORS & SERVICE PROVIDERS
+    content: `FORGEOS AUTHORIZED SUBPROCESSORS & SERVICE PROVIDERS
 Current Status: Active & Audited (SOC 2 Type II / ISO 27001 Compliant)
 
 1. CLOUD HOSTING & COMPUTE
@@ -137,11 +137,11 @@ Current Status: Active & Audited (SOC 2 Type II / ISO 27001 Compliant)
     category: "SLA & Uptime",
     lastUpdated: "2026-08-17",
     summary: "99.9% uptime commitment, container auto-recovery, and disaster recovery replication policies.",
-    content: `REFORGEOS SERVICE LEVEL AGREEMENT (SLA)
+    content: `FORGEOS SERVICE LEVEL AGREEMENT (SLA)
 Effective Date: August 17, 2026
 
 1. SERVICE AVAILABILITY COMMITMENT
-ReForgeOS targets a 99.9% Monthly Uptime Percentage for all synthesized application endpoints running on Google Cloud Run.
+ForgeOS targets a 99.9% Monthly Uptime Percentage for all synthesized application endpoints running on Google Cloud Run.
 
 2. CONTAINER RESTART & COLD START RECOVERY
 In the event of a container lifecycle recycle, our zero-dependency bundled server (dist/server.cjs) boots in under 120ms with automatic health-check probes on /api/health.
@@ -192,7 +192,7 @@ export const LegalDocsViewer: React.FC = () => {
             Legal Agreements, Terms & Security Whitepapers
           </h2>
           <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
-            All applications synthesized through ReForgeOS automatically inherit enterprise-grade legal protections, commercial OSS safety, and zero-telemetry privacy guarantees out of the box.
+            All applications synthesized through ForgeOS automatically inherit enterprise-grade legal protections, commercial OSS safety, and zero-telemetry privacy guarantees out of the box.
           </p>
         </div>
 
@@ -264,7 +264,7 @@ export const LegalDocsViewer: React.FC = () => {
           <div className="flex items-center justify-between border-b border-subtle pb-3 flex-wrap gap-2">
             <div className="space-y-0.5">
               <span className="text-[10px] font-mono uppercase text-teal-400 tracking-wider">
-                Official ReForgeOS Legal Document
+                Official ForgeOS Legal Document
               </span>
               <h3 className="text-base font-bold text-white font-serif tracking-wide">
                 {activeDoc.title}

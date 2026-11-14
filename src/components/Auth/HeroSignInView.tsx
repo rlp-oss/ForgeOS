@@ -166,10 +166,10 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
           </div>
           <div>
             <span className="font-serif italic text-xl text-white font-bold tracking-wide">
-              ReForgeOS
+              ForgeOS
             </span>
             <span className="ml-2 text-[9px] font-mono uppercase bg-teal-500/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 rounded-full font-bold">
-              The Ethical AI Builder
+              FT-ETHIC-FORGEOS-APPBUILDER-2026
             </span>
           </div>
         </div>
@@ -212,7 +212,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
           </h1>
 
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed font-light">
-            Every time an app is synthesized and deployed on ReForgeOS, a micro-patronage royalty is streamed directly to the open-source authors whose packages power the code. <strong className="text-white font-medium">No more uncredited scraping. Real compensation for real craft.</strong>
+            Every time an app is synthesized and deployed on ForgeOS, a micro-patronage royalty is streamed directly to the open-source authors whose packages power the code. <strong className="text-white font-medium">No more uncredited scraping. Real compensation for real craft.</strong>
           </p>
 
           {/* Value Stat Pills */}
@@ -407,7 +407,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Why ReForgeOS Reigns</span>
+                  <span>Why ForgeOS Reigns</span>
                 </button>
 
                 <button
@@ -434,7 +434,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
               <div className="bg-[#0C0C10] border border-subtle rounded-2xl p-5 space-y-4">
                 <div className="space-y-1">
                   <h3 className="text-base font-bold text-white font-serif tracking-wide flex items-center gap-2">
-                    <span>The Unfair Advantage: ReForgeOS vs Conventional AI Builders</span>
+                    <span>The Unfair Advantage: ForgeOS vs Conventional AI Builders</span>
                   </h3>
                   <p className="text-xs text-slate-400">
                     Why developers, enterprises, and open-source creators choose our audited, self-healing pipeline over hallucinated one-shot generators.
@@ -446,7 +446,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                     <thead>
                       <tr className="border-b border-subtle font-mono text-[10px] uppercase text-slate-500">
                         <th className="pb-2.5 font-semibold w-1/3">Capability</th>
-                        <th className="pb-2.5 font-semibold text-teal-400 w-1/3">ReForgeOS (Us)</th>
+                        <th className="pb-2.5 font-semibold text-teal-400 w-1/3">ForgeOS (Us)</th>
                         <th className="pb-2.5 font-semibold text-slate-500 w-1/3">Others (v0, Bolt, Lovable)</th>
                       </tr>
                     </thead>
@@ -520,7 +520,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
                 <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-between text-xs font-mono text-amber-200">
                   <div className="flex items-center gap-2">
                     <Heart className="w-4 h-4 text-amber-400 fill-amber-400" />
-                    <span>Want your package featured in ReForgeOS stack recommendations?</span>
+                    <span>Want your package featured in ForgeOS stack recommendations?</span>
                   </div>
                   <button
                     onClick={() => {
@@ -542,7 +542,7 @@ export const HeroSignInView: React.FC<HeroSignInViewProps> = ({
       {/* Footer */}
       <footer className="mt-auto border-t border-subtle bg-[#08080A] py-6 px-4 sm:px-8 text-center text-xs font-mono text-slate-500">
         <p>
-          ReForgeOS • The Open-Source Micro-Royalty AI Platform • Protected by 5-Stage Verification Guardrails
+          ForgeOS (FT-ETHIC-FORGEOS-APPBUILDER-2026) • Cleanroom AI Builder &amp; Execution Gateway • Protected by 5-Stage Verification Guardrails
         </p>
       </footer>
     </div>

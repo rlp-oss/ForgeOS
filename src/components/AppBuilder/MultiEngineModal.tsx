@@ -23,6 +23,7 @@ import type {
   GeneratedApp,
 } from "../../types";
 import { getAIEnginesStatus, coProduceApp } from "../../services/api";
+import { probeBrowserOllama, type BrowserOllamaStatus } from "../../services/localOllama";
 
 interface MultiEngineModalProps {
   isOpen: boolean;
@@ -66,6 +67,7 @@ export const MultiEngineModal: React.FC<MultiEngineModalProps> = ({
   const [prompt, setPrompt] = useState(initialPrompt);
   const [pipelineMode, setPipelineMode] = useState<CoProductionPipelineMode>("dual_local_dispatcher");
   const [engineStatus, setEngineStatus] = useState<EngineAPIKeyStatus | null>(null);
+  const [browserOllama, setBrowserOllama] = useState<BrowserOllamaStatus | null>(null);
   const [isLoadingStatus, setIsLoadingStatus] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -82,9 +84,15 @@ export const MultiEngineModal: React.FC<MultiEngineModalProps> = ({
   const loadStatus = async () => {
     try {
       setIsLoadingStatus(true);
-      const data = await getAIEnginesStatus();
+      const [data, browserProbe] = await Promise.all([
+        getAIEnginesStatus().catch(() => null),
+        probeBrowserOllama(1800).catch(() => null),
+      ]);
       if (data && data.status) {
         setEngineStatus(data.status);
+      }
+      if (browserProbe) {
+        setBrowserOllama(browserProbe);
       }
     } catch (err) {
       console.warn("Failed to load local engine status:", err);
@@ -396,23 +404,57 @@ export const MultiEngineModal: React.FC<MultiEngineModalProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div className="p-4 rounded-xl bg-[#141418] border border-subtle space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-white">
+                      Browser → PC Ollama Bridge (127.0.0.1:11434)
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono ${
+                        browserOllama?.reachable && browserOllama.models.length > 0
+                          ? "text-emerald-400"
+                          : browserOllama?.reachable
+                          ? "text-amber-400"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {browserOllama?.reachable && browserOllama.models.length > 0
+                        ? `CONNECTED (${browserOllama.models.length} MODELS)`
+                        : browserOllama?.reachable
+                        ? "REACHABLE (0 MODELS)"
+                        : "NOT LINKED"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-mono text-slate-400">
+                    {browserOllama?.reachable && browserOllama.models.length > 0
+                      ? `Detected models on your PC: ${browserOllama.models.join(", ")}`
+                      : browserOllama?.reason ||
+                        "Set OLLAMA_ORIGINS=* in Windows Ollama so your browser can reach 127.0.0.1:11434 directly."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {DEFAULT_LOCAL_ENGINES.map((eng) => {
                   const statusObj =
                     eng.provider === "deepseek-r1" ? engineStatus?.deepseek_r1 : engineStatus?.llama_3_2;
+                  const browserLive = Boolean(browserOllama?.reachable && browserOllama.models.length > 0);
                   return (
                     <div key={eng.id} className="p-4 rounded-xl bg-[#141418] border border-teal-500/30 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-mono font-bold text-white">{eng.name}</span>
-                        <span className="text-[10px] font-mono text-emerald-400">
-                          {statusObj?.available ? "OLLAMA LIVE" : "CLEANROOM READY"}
+                        <span className={`text-[10px] font-mono ${browserLive || statusObj?.available ? "text-emerald-400" : "text-amber-300"}`}>
+                          {browserLive
+                            ? "PC OLLAMA LIVE"
+                            : statusObj?.available
+                            ? "SERVER OLLAMA LIVE"
+                            : "CLEANROOM SYNTHESIZER"}
                         </span>
                       </div>
                       <div className="text-[11px] font-mono text-slate-400 space-y-1">
-                        <div>Model: {eng.model}</div>
+                        <div>Model: {browserLive && browserOllama?.selectedModel ? browserOllama.selectedModel : eng.model}</div>
                         <div>Endpoint: {eng.endpoint}</div>
                         <div>Role: {eng.tagline}</div>
-                        <div>Source: {statusObj?.source || "Cleanroom Loopback"}</div>
+                        <div>Source: {browserLive ? "Browser Direct Loopback" : statusObj?.source || "Cleanroom Synthesizer"}</div>
                       </div>
                     </div>
                   );

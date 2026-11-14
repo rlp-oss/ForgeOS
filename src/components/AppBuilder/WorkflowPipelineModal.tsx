@@ -47,7 +47,7 @@ export const WorkflowPipelineModal: React.FC<WorkflowPipelineModalProps> = ({
   guardrailState,
   onUpdateGuardrailState,
   testers,
-  appName = "ReForgeOS",
+  appName = "ForgeOS",
 }) => {
   const [selectedStageId, setSelectedStageId] = useState<PipelineStageId>(guardrailState.current_stage || "testing");
   const [newTesterEmail, setNewTesterEmail] = useState("");
@@ -316,7 +316,7 @@ export const WorkflowPipelineModal: React.FC<WorkflowPipelineModalProps> = ({
                   <span className="text-xl">🚀</span>
                   <div>
                     <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center gap-2">
-                      <span>Google Cloud Run & ReForgeOS Deployment Guide</span>
+                      <span>Google Cloud Run & ForgeOS Deployment Guide</span>
                       <span className="text-[10px] bg-teal-500/20 text-teal-400 px-2 py-0.5 rounded">PORT 3000 STRICT</span>
                     </h3>
                     <p className="text-xs text-slate-400">
@@ -345,7 +345,7 @@ export const WorkflowPipelineModal: React.FC<WorkflowPipelineModalProps> = ({
                   <div className="bg-[#121216] p-2 rounded-lg font-mono text-[11px] text-slate-300 flex justify-between items-center">
                     <code>app.listen(3000, "0.0.0.0")</code>
                     <button
-                      onClick={() => handleCopyCode(`app.listen(3000, "0.0.0.0", () => console.log("ReForgeOS running on 3000"));`, 1)}
+                      onClick={() => handleCopyCode(`app.listen(3000, "0.0.0.0", () => console.log("ForgeOS running on 3000"));`, 1)}
                       className="text-[10px] text-teal-400 hover:text-teal-300 px-2 py-0.5 bg-teal-500/10 rounded"
                     >
                       {copiedStep === 1 ? "Copied" : "Copy"}

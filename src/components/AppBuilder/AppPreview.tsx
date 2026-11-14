@@ -1363,271 +1363,148 @@ export const ShareShopProDemo: React.FC = () => {
 };
 
 // ==========================================
-// 4. Versatile Dynamic Interactive Sandbox for Generic Apps
+// 4. Live Generated App Sandbox Renderer (Executes real generated HTML/JS or adaptive preview)
 // ==========================================
-export const DynamicInteractiveSandbox: React.FC<{ app: GeneratedApp }> = ({ app }) => {
-  const [items, setItems] = useState<{ id: string; title: string; status: string; tag: string }[]>([
-    { id: "1", title: "Initialize Core State Engine", status: "Active", tag: "Core" },
-    { id: "2", title: "Authenticate Sandbox API Session", status: "Verified", tag: "Auth" },
-    { id: "3", title: "Stream Reactive Telemetry Node", status: "Processing", tag: "Real-time" },
-  ]);
-  const [newItemTitle, setNewItemTitle] = useState("");
-  const [activeTab, setActiveTab] = useState<"workspace" | "direct-rail" | "feedback">("workspace");
-  const [actionCounter, setActionCounter] = useState(14);
-  const [lastActionStatus, setLastActionStatus] = useState<string>("Ready & synced");
+function resolvePreviewHtml(app: GeneratedApp): string | null {
+  if (app.previewHtml && app.previewHtml.trim()) {
+    return app.previewHtml;
+  }
+  const htmlFile = app.files?.find(
+    (f) => f.filename.toLowerCase().endsWith(".html") && f.content && f.content.trim()
+  );
+  if (htmlFile) {
+    return htmlFile.content;
+  }
+  return null;
+}
 
-  const [testClockDays, setTestClockDays] = useState(0);
-  const [isSimulatingRail, setIsSimulatingRail] = useState(false);
-  const [railStatus, setRailStatus] = useState("Omega Direct-Rail (canada-rtr) Ready");
+function escapeClientHtml(str: string): string {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
-  const [feedbackText, setFeedbackText] = useState("");
-  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
-
-  const handleAddItem = (e: React.FormEvent) => {
+function buildFallbackWorkspaceHtml(app: GeneratedApp): string {
+  const safeName = escapeClientHtml(app.appName || "Generated Application");
+  const safeSummary = escapeClientHtml(app.summary || "");
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#0b0d12; color:#f1f5f9; padding:20px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  .card { background:#131722; border:1px solid #262e42; border-radius:14px; padding:16px; margin-bottom:14px; }
+  h1 { margin:0 0 6px; font-size:20px; }
+  p { margin:0; font-size:13px; color:#94a3b8; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  input { flex:1; min-width:180px; background:#0b0d12; color:#fff; border:1px solid #262e42; border-radius:10px; padding:9px 12px; font-size:13px; }
+  button { background:#2dd4bf; color:#061014; border:none; border-radius:10px; padding:9px 14px; font-weight:700; font-size:13px; cursor:pointer; }
+  .item { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:#1a2030; border-radius:10px; margin-top:8px; font-size:13px; }
+  .del { background:rgba(244,63,94,0.15); color:#fb7185; padding:4px 9px; font-size:11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>${safeName}</h1>
+    <p>${safeSummary}</p>
+    <form id="f" class="row">
+      <input id="inp" type="text" placeholder="Add an entry for ${safeName}..." required />
+      <button type="submit">+ Add</button>
+    </form>
+  </div>
+  <div class="card" id="list"></div>
+</div>
+<script>
+  var items = ["Initial item for ${safeName}"];
+  function render() {
+    document.getElementById("list").innerHTML = items.map(function(it, i) {
+      return '<div class="item"><span>' + it.replace(/</g,"&lt;") + '</span><button class="del" onclick="del(' + i + ')">Remove</button></div>';
+    }).join("") || "<p>No entries yet.</p>";
+  }
+  window.del = function(i) { items.splice(i, 1); render(); };
+  document.getElementById("f").addEventListener("submit", function(e) {
     e.preventDefault();
-    if (!newItemTitle.trim()) return;
-    const newItem = {
-      id: String(Date.now()),
-      title: newItemTitle.trim(),
-      status: "Active",
-      tag: "Live Test",
-    };
-    setItems([newItem, ...items]);
-    setNewItemTitle("");
-    setActionCounter((c) => c + 1);
-    setLastActionStatus(`Created element "${newItem.title.slice(0, 20)}..."`);
-  };
+    var v = document.getElementById("inp").value.trim();
+    if (!v) return;
+    items.unshift(v);
+    document.getElementById("inp").value = "";
+    render();
+  });
+  render();
+</script>
+</body>
+</html>`;
+}
 
-  const handleDeleteItem = (id: string) => {
-    setItems(items.filter((i) => i.id !== id));
-    setActionCounter((c) => c + 1);
-    setLastActionStatus("Removed item from dynamic store");
-  };
-
-  const handleSimulateRailSettlement = () => {
-    setIsSimulatingRail(true);
-    setTimeout(() => {
-      setTestClockDays((d) => d + 30);
-      setRailStatus("Direct-Rail settlement cycle verified (+30d). 50% Covenant Pool A/B/C split reconciled.");
-      setIsSimulatingRail(false);
-      setActionCounter((c) => c + 1);
-    }, 800);
-  };
-
-  const handleSubmitFeedback = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!feedbackText.trim()) return;
-    setFeedbackSubmitted(true);
-    setTimeout(() => {
-      setFeedbackText("");
-      setFeedbackSubmitted(false);
-    }, 2000);
-  };
+export const LiveGeneratedSandbox: React.FC<{ app: GeneratedApp; fullscreen?: boolean }> = ({
+  app,
+  fullscreen = false,
+}) => {
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const srcDoc = resolvePreviewHtml(app) || buildFallbackWorkspaceHtml(app);
 
   return (
-    <div className="bg-[#0D0D0F] border border-subtle rounded-xl p-5 text-slate-200 font-sans shadow-xl space-y-4">
-      <div className="flex items-center justify-between border-b border-subtle pb-4 flex-wrap gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-serif italic text-lg text-white">{app.appName}</h3>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-mono border border-emerald-500/20 flex items-center gap-1 font-semibold">
-              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-              <span>LIVE TEST ENVIRONMENT</span>
+    <div className="bg-[#0D0D0F] border border-subtle rounded-xl overflow-hidden shadow-xl flex flex-col">
+      <div className="px-4 py-2.5 bg-[#12141a] border-b border-subtle flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span className="text-xs font-semibold text-white truncate">{app.appName}</span>
+          {app.appCategory && (
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30">
+              {app.appCategory}
             </span>
-          </div>
-          <p className="text-xs text-slate-400 leading-snug">{app.summary}</p>
+          )}
         </div>
-
-        <div className="flex items-center gap-1.5 bg-[#080809] p-1 rounded-xl border border-subtle">
-          <button
-            onClick={() => setActiveTab("workspace")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer ${
-              activeTab === "workspace" ? "bg-teal-500 text-black font-bold" : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Workspace
-          </button>
-          <button
-            onClick={() => setActiveTab("direct-rail")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1 ${
-              activeTab === "direct-rail" ? "bg-teal-500 text-black font-bold" : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <CreditCard className="w-3 h-3" />
-            <span>Direct-Rail</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("feedback")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1 ${
-              activeTab === "feedback" ? "bg-teal-500 text-black font-bold" : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <MessageSquare className="w-3 h-3" />
-            <span>Beta Feedback</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setReloadNonce((n) => n + 1)}
+          className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-subtle flex items-center gap-1.5 cursor-pointer transition-colors"
+          title="Restart live preview state"
+        >
+          <RefreshCw className="w-3 h-3 text-teal-400" />
+          <span>Reset App</span>
+        </button>
       </div>
-
-      {activeTab === "workspace" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 bg-[#080809] rounded-xl border border-subtle space-y-1">
-              <span className="text-[10px] text-slate-500 font-mono uppercase">Live Records</span>
-              <div className="text-lg font-bold text-white font-mono">{items.length}</div>
-            </div>
-            <div className="p-3 bg-[#080809] rounded-xl border border-subtle space-y-1">
-              <span className="text-[10px] text-slate-500 font-mono uppercase">User Operations</span>
-              <div className="text-lg font-bold text-teal-400 font-mono">{actionCounter}</div>
-            </div>
-            <div className="p-3 bg-[#080809] rounded-xl border border-subtle space-y-1">
-              <span className="text-[10px] text-slate-500 font-mono uppercase">State Latency</span>
-              <div className="text-lg font-bold text-emerald-400 font-mono">1.2ms</div>
-            </div>
-            <div className="p-3 bg-[#080809] rounded-xl border border-subtle space-y-1">
-              <span className="text-[10px] text-slate-500 font-mono uppercase">Telemetry Node</span>
-              <div className="text-xs font-bold text-teal-300 font-mono truncate">{lastActionStatus}</div>
-            </div>
-          </div>
-
-          <form onSubmit={handleAddItem} className="flex gap-2">
-            <input
-              type="text"
-              value={newItemTitle}
-              onChange={(e) => setNewItemTitle(e.target.value)}
-              placeholder={`Add or trigger dynamic entry in ${app.appName}...`}
-              className="flex-1 bg-[#080809] border border-subtle rounded-xl px-4 py-2.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-teal-500/60 font-sans"
-            />
-            <button
-              type="submit"
-              disabled={!newItemTitle.trim()}
-              className="bg-teal-500 hover:bg-teal-400 disabled:opacity-40 text-black px-4 py-2.5 rounded-xl text-xs font-bold font-mono tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>TRIGGER ACTION</span>
-            </button>
-          </form>
-
-          <div className="space-y-2 max-h-56 overflow-y-auto">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="p-3 bg-[#080809] border border-subtle hover:border-teal-500/40 rounded-xl flex items-center justify-between gap-3 transition-colors"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-2 h-2 rounded-full bg-teal-400"></div>
-                  <span className="text-xs font-medium text-slate-200 truncate">{item.title}</span>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-subtle">
-                    {item.tag}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                    {item.status}
-                  </span>
-                  <button
-                    onClick={() => handleDeleteItem(item.id)}
-                    className="p-1.5 text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {activeTab === "direct-rail" && (
-        <div className="p-4 bg-[#080809] border border-subtle rounded-xl space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <h4 className="text-xs font-bold text-white font-mono uppercase tracking-wider flex items-center gap-1.5">
-                <CreditCard className="w-4 h-4 text-teal-400" />
-                <span>Omega Direct-Rail (canada-rtr) &amp; Covenant Webhooks</span>
-              </h4>
-              <p className="text-[11px] text-slate-400 font-mono">
-                {railStatus}
-              </p>
-            </div>
-            <span className="text-xs font-mono text-teal-300 bg-teal-500/10 border border-teal-500/30 px-2.5 py-1 rounded-lg">
-              Cycle: +{testClockDays} Days
-            </span>
-          </div>
-
-          <button
-            onClick={handleSimulateRailSettlement}
-            disabled={isSimulatingRail}
-            className="w-full bg-teal-500 hover:bg-teal-400 text-black font-bold font-mono text-xs py-2.5 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer uppercase tracking-wider"
-          >
-            {isSimulatingRail ? "RECONCILING COVENANT SPLIT..." : "SIMULATE DIRECT-RAIL CYCLE (+30 DAYS)"}
-          </button>
-        </div>
-      )}
-
-      {activeTab === "feedback" && (
-        <form onSubmit={handleSubmitFeedback} className="p-4 bg-[#080809] border border-subtle rounded-xl space-y-3">
-          <textarea
-            value={feedbackText}
-            onChange={(e) => setFeedbackText(e.target.value)}
-            rows={3}
-            placeholder={`Submit feedback or bug reports for ${app.appName}...`}
-            className="w-full bg-[#0D0D0F] border border-subtle rounded-xl p-3 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-teal-500/60 font-sans"
-          />
-          <button
-            type="submit"
-            disabled={!feedbackText.trim() || feedbackSubmitted}
-            className="w-full bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-black font-bold font-mono text-xs py-2 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer uppercase tracking-wider"
-          >
-            {feedbackSubmitted ? "Feedback Sent to Admin Portal!" : "Submit Feedback"}
-          </button>
-        </form>
-      )}
+      <iframe
+        key={`${app.appName}-${app.created_at || ""}-${reloadNonce}`}
+        srcDoc={srcDoc}
+        sandbox="allow-scripts"
+        title={app.appName || "Generated App Preview"}
+        className={`w-full border-0 bg-[#0b0d12] ${fullscreen ? "h-[78vh]" : "h-[560px]"}`}
+      />
     </div>
   );
 };
 
 // ==========================================
-// Helper: Resolve Demo by Name and Intent
+// Helper: Resolve Live App Renderer
 // ==========================================
-function renderDomainDemo(app: GeneratedApp) {
-  const name = (app.appName || "").toLowerCase();
-  const summary = (app.summary || "").toLowerCase();
-
-  // If it's a MIDI, synth, audio, prompt, music app -> Render MidiPromptSynthDemo
-  if (
-    name.includes("midi") ||
-    name.includes("synth") ||
-    name.includes("prompt") ||
-    name.includes("music") ||
-    name.includes("audio") ||
-    name.includes("sound") ||
-    summary.includes("midi") ||
-    summary.includes("synth") ||
-    summary.includes("tone.js")
-  ) {
-    return <MidiPromptSynthDemo />;
+function renderDomainDemo(app: GeneratedApp, fullscreen = false) {
+  const html = resolvePreviewHtml(app);
+  if (html) {
+    return <LiveGeneratedSandbox app={app} fullscreen={fullscreen} />;
   }
 
-  // If it's a multi-system / reasoning / harmonizer / compiler app -> Render MasterHarmonizerDemo
-  if (
-    name.includes("harmoniz") ||
-    name.includes("master") ||
-    name.includes("combin") ||
-    name.includes("reason") ||
-    summary.includes("harmoniz") ||
-    summary.includes("multi-system")
-  ) {
-    return <MasterHarmonizerDemo app={app} />;
-  }
-
-  // If it's a store / shop / commerce app -> Render ShareShopProDemo
-  if (name.includes("shop") || name.includes("store") || name.includes("commerce")) {
+  // Legacy preset demos only when no custom previewHtml is attached
+  if (app.appName === "ShareShop Pro - Social Commerce Suite") {
     return <ShareShopProDemo />;
   }
 
-  // Default to versatile dynamic sandbox
-  return <DynamicInteractiveSandbox app={app} />;
+  const name = (app.appName || "").toLowerCase();
+  if (name.includes("midi") || name.includes("lyria") || name.includes("harmoniz")) {
+    if (name.includes("harmoniz")) {
+      return <MasterHarmonizerDemo app={app} />;
+    }
+    return <MidiPromptSynthDemo />;
+  }
+
+  return <LiveGeneratedSandbox app={app} fullscreen={fullscreen} />;
 }
 
 // ==========================================
@@ -1704,7 +1581,7 @@ export const FullscreenAppModal: React.FC<{
               : "max-w-5xl"
           }`}
         >
-          {renderDomainDemo(app)}
+          {renderDomainDemo(app, true)}
         </div>
       </div>
     </div>
