@@ -36,8 +36,7 @@ function getGemini(): GoogleGenAI {
 // Resilient Gemini multi-model executor with automatic cascading fallbacks & strict timeouts
 const CANDIDATE_MODELS = [
   "gemini-3.1-flash-lite",
-  "gemini-3.7-flash",
-  "gemini-flash-latest",
+  "gemini-4-hydrogen",
 ];
 
 async function generateWithModelFallback(params: {
@@ -2560,7 +2559,7 @@ app.get("/api/ai/engines/status", (req, res) => {
     gemini: {
       available: !!process.env.GEMINI_API_KEY,
       source: process.env.GEMINI_API_KEY ? "AI Studio Environment Secret" : "Missing",
-      model: "gemini-3.7-flash (Primary)",
+      model: "gemini-4-hydrogen (Primary)",
       provider: "Google DeepMind",
       status: "Online & Ready",
     },
@@ -2626,7 +2625,7 @@ Given a user prompt for an app:
 Output your thought process and blueprint in clean markdown.`;
 
     let architectThoughts = "";
-    let architectEngine = { name: "Gemini 3.7 Pro Architect", provider: "gemini", role: "architect", model: "gemini-3.7-flash" };
+    let architectEngine = { name: "Gemini Flash Architect", provider: "gemini", role: "architect", model: "gemini-4-hydrogen" };
 
     if (process.env.ANTHROPIC_API_KEY) {
       const claudeResp = await queryAnthropic(architectSystem, `Architect a production-grade app for: "${prompt}" targeting ${targetPlatform}`);
@@ -2638,7 +2637,7 @@ Output your thought process and blueprint in clean markdown.`;
 
     if (!architectThoughts) {
       architectThoughts = await generateWithModelFallback({
-        preferredModel: "gemini-3.7-flash",
+        preferredModel: "gemini-4-hydrogen",
         contents: [
           { role: "user", parts: [{ text: `${architectSystem}\n\nUser Request: "${prompt}"\nTarget: ${targetPlatform}` }] },
         ],
@@ -2691,7 +2690,7 @@ Output your thought process and blueprint in clean markdown.`;
 Return ONLY valid raw JSON with NO markdown code fences.`;
 
     let builderRaw = "";
-    let builderEngine = { name: "DeepSeek / Gemini Synthesis Builder", provider: "gemini", role: "coder", model: "gemini-3.7-flash" };
+    let builderEngine = { name: "DeepSeek / Gemini Synthesis Builder", provider: "gemini", role: "coder", model: "gemini-4-hydrogen" };
 
     if (process.env.DEEPSEEK_API_KEY) {
       const dsResp = await queryDeepSeek(builderSystem, `User Prompt: ${prompt}\n\nArchitect Blueprint:\n${architectThoughts}`);
@@ -2703,7 +2702,7 @@ Return ONLY valid raw JSON with NO markdown code fences.`;
 
     if (!builderRaw) {
       builderRaw = await generateWithModelFallback({
-        preferredModel: "gemini-3.7-flash",
+        preferredModel: "gemini-4-hydrogen",
         contents: [
           { role: "user", parts: [{ text: `${builderSystem}\n\nUser Request: "${prompt}"\n\nArchitect Blueprint:\n${architectThoughts}` }] },
         ],
@@ -2881,7 +2880,7 @@ app.post("/api/ai/diagnose-video-bug", async (req, res) => {
     let aiDiagnosis: any = null;
     if (process.env.GEMINI_API_KEY) {
       try {
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const ai = getGemini();
         const systemPrompt = `You are the Master Audio DSP & Full-Stack React Engineer for ForgeOS.
 A beta tester or creator uploaded a screen recording video walkthrough with the following bug context:
 "${notes}"
@@ -2903,7 +2902,7 @@ Return a strictly valid JSON response with:
 }`;
 
         const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
+          model: "gemini-4-hydrogen",
           contents: [{ role: "user", parts: [{ text: systemPrompt }] }],
           config: {
             responseMimeType: "application/json",
@@ -2981,7 +2980,7 @@ app.post("/api/ai/verification/audit", async (req, res) => {
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const ai = getGemini();
         const systemPrompt = `You are a strict Software Verification Agent and Quality Auditor.
 Compare what the user asked (Target Intent) against what was built (Current App/Codebase).
 Evaluate:
@@ -3016,7 +3015,7 @@ Return JSON matching:
 }`;
 
         const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
+          model: "gemini-4-hydrogen",
           contents: [
             {
               role: "user",
@@ -3030,7 +3029,6 @@ Return JSON matching:
           config: {
             systemInstruction: systemPrompt,
             responseMimeType: "application/json",
-            temperature: 0.2,
           }
         });
 
@@ -3130,7 +3128,7 @@ app.post("/api/ai/suggestions/analyze", async (req, res) => {
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const ai = getGemini();
         const systemPrompt = `You are a visionary Product Strategist, Workflow Architect, and Industry Problem-Solver AI.
 1. Determine if the user's requested app has ALREADY been built and is fully functional in the workspace.
 2. If it is already built, clearly inform the user of the live functional application and its existing capabilities.
@@ -3176,7 +3174,7 @@ Return pure JSON matching:
 }`;
 
         const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
+          model: "gemini-4-hydrogen",
           contents: [
             {
               role: "user",
@@ -3190,7 +3188,6 @@ Return pure JSON matching:
           config: {
             systemInstruction: systemPrompt,
             responseMimeType: "application/json",
-            temperature: 0.3,
           }
         });
 
@@ -3469,7 +3466,7 @@ Parameters format:
 }`;
 
         const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
+          model: "gemini-3.1-flash-lite",
           contents: [{ role: "user", parts: [{ text: geminiPrompt }] }],
           config: {
             responseMimeType: "application/json",

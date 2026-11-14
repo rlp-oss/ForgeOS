@@ -271,7 +271,7 @@ export function App() {
         onAppCoProduced={(app) => {
           localStorage.setItem("forgeos_builder_app", JSON.stringify(app));
           localStorage.setItem("forgeos_builder_stage", "built");
-          localStorage.setItem("forgeos_builder_prompt", app.description || app.name);
+          localStorage.setItem("forgeos_builder_prompt", app.summary || app.appName);
           setActiveTab("builder");
           window.location.reload();
         }}

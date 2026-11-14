@@ -120,7 +120,7 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
     setAppliedSuccess(true);
     const updated = await replyFeedback(
       fixingItem.id,
-      `Automated AI AST Patch Applied: ${fixResult.explanation_of_fix}`,
+      `Automated AI AST Patch Applied: ${fixResult.diff_summary}`,
       "Resolved"
     );
     onFeedbackUpdated(updated);
@@ -414,13 +414,13 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
                   <div className="p-2.5 rounded bg-[#08080A] border border-subtle">
                     <span className="text-[10px] text-slate-500 font-mono uppercase">Target File</span>
                     <div className="text-teal-400 font-mono font-medium mt-0.5">
-                      {fixResult.target_file}
+                      {fixResult.updated_file}
                     </div>
                   </div>
                   <div className="p-2.5 rounded bg-[#08080A] border border-subtle">
-                    <span className="text-[10px] text-slate-500 font-mono uppercase">Confidence</span>
+                    <span className="text-[10px] text-slate-500 font-mono uppercase">Verification</span>
                     <div className="text-emerald-400 font-mono font-medium mt-0.5">
-                      {fixResult.confidence_score}% Verified AST
+                      {fixResult.verification_notes}
                     </div>
                   </div>
                 </div>
@@ -431,7 +431,7 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
                     <span>Explanation of Fix</span>
                   </h4>
                   <p className="text-xs text-slate-300 leading-relaxed bg-[#08080A] p-3 rounded border border-subtle">
-                    {fixResult.explanation_of_fix}
+                    {fixResult.root_cause_analysis}
                   </p>
                 </div>
 
@@ -441,7 +441,7 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
                     <span>Patched Component Code Diff</span>
                   </h4>
                   <pre className="p-3 bg-[#08080A] border border-subtle rounded text-[11px] font-mono text-teal-300 overflow-x-auto max-h-48 whitespace-pre-wrap">
-                    {fixResult.patched_code_diff}
+                    {fixResult.patched_code}
                   </pre>
                 </div>
 

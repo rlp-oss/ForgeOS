@@ -645,7 +645,7 @@ export const MidiPromptSynthDemo: React.FC = () => {
           noiseSource.buffer = buffer;
           const noiseGain = ctx.createGain();
           noiseGain.gain.setValueAtTime(profile.noiseMix * 0.4, now);
-          noiseGain.exponentialRampToValueAtTime(0.0001, now + duration);
+          noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
           noiseSource.connect(noiseGain);
           noiseGain.connect(filter);
           noiseSource.start(now);
