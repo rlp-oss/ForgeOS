@@ -6,6 +6,7 @@ import {
   SavedIdeaRecord,
   WorkflowMemoryRecord,
   DeploymentGuardrailState,
+  GlobalSearchProjectItem,
 } from "../../types";
 import { DEFAULT_OSS_CATALOG, INITIAL_PRESET_APPS, SAMPLE_GENERATED_APP } from "../../data/initialData";
 import { INITIAL_GUARDRAIL_STATE } from "../../data/pipelineData";
@@ -68,6 +69,9 @@ import {
 interface AppBuilderViewProps {
   onOpenCodeEnhancer: () => void;
   onOpenOnboardingModal: () => void;
+  searchQuery?: string;
+  selectedGlobalProject?: GlobalSearchProjectItem | null;
+  onClearSelectedProject?: () => void;
 }
 
 type BuilderStage = "prompt" | "consultation" | "built";
@@ -85,6 +89,9 @@ const STORAGE_KEYS = {
 export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
   onOpenCodeEnhancer,
   onOpenOnboardingModal,
+  searchQuery,
+  selectedGlobalProject,
+  onClearSelectedProject,
 }) => {
   // Initialize state from localStorage if available
   const [stage, setStage] = useState<BuilderStage>(() => {
@@ -158,7 +165,40 @@ export const AppBuilderView: React.FC<AppBuilderViewProps> = ({
     triggerAutoSavePing();
   };
 
-  const [historySearchQuery, setHistorySearchQuery] = useState("");
+  const [historySearchQuery, setHistorySearchQuery] = useState(searchQuery || "");
+
+  useEffect(() => {
+    if (searchQuery !== undefined) {
+      setHistorySearchQuery(searchQuery);
+    }
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (!selectedGlobalProject) return;
+    const nextPrompt = selectedGlobalProject.prompt || selectedGlobalProject.description || selectedGlobalProject.name;
+    setPrompt(nextPrompt);
+    localStorage.setItem(STORAGE_KEYS.PROMPT, nextPrompt);
+
+    if (selectedGlobalProject.consultationPlan) {
+      setConsultationPlan(selectedGlobalProject.consultationPlan);
+      localStorage.setItem(STORAGE_KEYS.CONSULTATION, JSON.stringify(selectedGlobalProject.consultationPlan));
+    }
+
+    if (selectedGlobalProject.generatedApp) {
+      setCurrentApp(selectedGlobalProject.generatedApp);
+      localStorage.setItem(STORAGE_KEYS.APP, JSON.stringify(selectedGlobalProject.generatedApp));
+      setStage("built");
+      localStorage.setItem(STORAGE_KEYS.STAGE, "built");
+    } else if (selectedGlobalProject.consultationPlan) {
+      setStage("consultation");
+      localStorage.setItem(STORAGE_KEYS.STAGE, "consultation");
+    } else {
+      setStage("prompt");
+      localStorage.setItem(STORAGE_KEYS.STAGE, "prompt");
+    }
+
+    onClearSelectedProject?.();
+  }, [selectedGlobalProject, onClearSelectedProject]);
 
   const [lastSavedTime, setLastSavedTime] = useState<string>(() => {
     return localStorage.getItem(STORAGE_KEYS.LAST_SAVED) || "just now";

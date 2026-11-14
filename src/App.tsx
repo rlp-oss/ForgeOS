@@ -1,11 +1,24 @@
-import React, { useState, useEffect } from "react";
-import { NavigationTab, Tester, FeedbackItem, BroadcastMessage, AuthUser } from "./types";
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  NavigationTab,
+  Tester,
+  FeedbackItem,
+  BroadcastMessage,
+  AuthUser,
+  GlobalSearchProjectItem,
+  SavedIdeaRecord,
+  WorkflowMemoryRecord,
+  GeneratedApp,
+} from "./types";
 import {
   INITIAL_TESTERS,
   INITIAL_FEEDBACK,
   INITIAL_BROADCASTS,
+  INITIAL_PRESET_APPS,
+  SAMPLE_GENERATED_APP,
 } from "./data/initialData";
-import { getTesters, getFeedback, getBroadcasts } from "./services/api";
+import { getTesters, getFeedback, getBroadcasts, getWorkflowHistory } from "./services/api";
+import { useFirestoreDb, type AppProjectRecord } from "./services/db";
 import { Navbar } from "./components/Navbar";
 import { AppBuilderView } from "./components/AppBuilder/AppBuilderView";
 import { CodeEnhancerModal } from "./components/AppBuilder/CodeEnhancerModal";
@@ -24,6 +37,7 @@ import { useFirebase } from "./context/FirebaseContext";
 
 export function App() {
   const { firebaseUser, signOutFirebase } = useFirebase();
+  const { subscribeToProjects } = useFirestoreDb();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
     try {
       const saved = localStorage.getItem("forgeos_auth_user");
@@ -60,6 +74,118 @@ export function App() {
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
   const [isMultiEngineModalOpen, setIsMultiEngineModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
+  const [selectedGlobalProject, setSelectedGlobalProject] = useState<GlobalSearchProjectItem | null>(null);
+  const [firestoreProjects, setFirestoreProjects] = useState<AppProjectRecord[]>([]);
+  const [workflowProjects, setWorkflowProjects] = useState<WorkflowMemoryRecord[]>([]);
+
+  useEffect(() => {
+    return subscribeToProjects((projects) => {
+      setFirestoreProjects(projects);
+    });
+  }, [subscribeToProjects]);
+
+  const searchableProjects = useMemo<GlobalSearchProjectItem[]>(() => {
+    const combined: GlobalSearchProjectItem[] = [];
+    const seenNames = new Set<string>();
+
+    const pushUnique = (item: GlobalSearchProjectItem) => {
+      const key = item.name.trim().toLowerCase();
+      if (!key || seenNames.has(key)) return;
+      seenNames.add(key);
+      combined.push(item);
+    };
+
+    for (const p of firestoreProjects) {
+      pushUnique({
+        id: p.id,
+        name: p.name,
+        description: p.description || p.prompt,
+        prompt: p.prompt,
+        source: "firestore",
+        stage: p.stage,
+        status: p.status,
+        targetPlatform: p.targetPlatform,
+        ossPackages: p.ossPackages,
+      });
+    }
+
+    try {
+      const activeRaw = localStorage.getItem("forgeos_builder_app");
+      if (activeRaw) {
+        const activeApp = JSON.parse(activeRaw) as GeneratedApp;
+        if (activeApp?.appName) {
+          pushUnique({
+            id: "active-builder-app",
+            name: activeApp.appName,
+            description: activeApp.summary,
+            prompt: localStorage.getItem("forgeos_builder_prompt") || activeApp.summary,
+            source: "active",
+            stage: "built",
+            ossPackages: activeApp.oss_integrated,
+            generatedApp: activeApp,
+          });
+        }
+      }
+
+      const historyRaw = localStorage.getItem("forgeos_saved_ideas_history");
+      if (historyRaw) {
+        const ideas = JSON.parse(historyRaw) as SavedIdeaRecord[];
+        for (const idea of ideas) {
+          pushUnique({
+            id: idea.id,
+            name: idea.title || idea.prompt.slice(0, 48),
+            description: idea.summary || idea.prompt,
+            prompt: idea.prompt,
+            source: "history",
+            stage: idea.stage,
+            consultationPlan: idea.consultationPlan,
+            generatedApp: idea.generatedApp,
+          });
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+
+    for (const wf of workflowProjects) {
+      pushUnique({
+        id: wf.id,
+        name: wf.milestone_name,
+        description: wf.change_summary || wf.prompt,
+        prompt: wf.prompt,
+        source: "workflow",
+        stage: wf.stage,
+        consultationPlan: wf.consultation_plan,
+        generatedApp: wf.generated_app,
+      });
+    }
+
+    pushUnique({
+      id: "sample-generated-app",
+      name: SAMPLE_GENERATED_APP.appName,
+      description: SAMPLE_GENERATED_APP.summary,
+      prompt: SAMPLE_GENERATED_APP.summary,
+      source: "preset",
+      stage: "built",
+      ossPackages: SAMPLE_GENERATED_APP.oss_integrated,
+      generatedApp: SAMPLE_GENERATED_APP,
+    });
+
+    for (const preset of INITIAL_PRESET_APPS) {
+      pushUnique({
+        id: preset.id,
+        name: preset.name,
+        description: preset.description,
+        prompt: preset.defaultPrompt,
+        source: "preset",
+        stage: "prompt",
+        ossPackages: preset.ossModules,
+      });
+    }
+
+    return combined;
+  }, [firestoreProjects, workflowProjects, activeTab]);
 
   useEffect(() => {
     if (firebaseUser) {
@@ -139,11 +265,13 @@ export function App() {
 
     async function loadData() {
       try {
-        const [fetchedTesters, fetchedFeedback, fetchedBroadcasts] = await Promise.allSettled([
-          getTesters(),
-          getFeedback(),
-          getBroadcasts(),
-        ]);
+        const [fetchedTesters, fetchedFeedback, fetchedBroadcasts, fetchedWorkflows] =
+          await Promise.allSettled([
+            getTesters(),
+            getFeedback(),
+            getBroadcasts(),
+            getWorkflowHistory(),
+          ]);
 
         if (fetchedTesters.status === "fulfilled" && fetchedTesters.value.length > 0) {
           setTesters(fetchedTesters.value);
@@ -153,6 +281,9 @@ export function App() {
         }
         if (fetchedBroadcasts.status === "fulfilled" && fetchedBroadcasts.value.length > 0) {
           setBroadcasts(fetchedBroadcasts.value);
+        }
+        if (fetchedWorkflows.status === "fulfilled" && fetchedWorkflows.value.length > 0) {
+          setWorkflowProjects(fetchedWorkflows.value);
         }
       } catch (err) {
         console.warn("Using fallback initial seed data", err);
@@ -232,6 +363,12 @@ export function App() {
           onTabChange={setActiveTab}
           testerCount={testers.length}
           feedbackCount={feedback.filter((f) => f.status !== "Resolved").length}
+          testers={testers}
+          feedbackItems={feedback}
+          projects={searchableProjects}
+          searchQuery={globalSearchQuery}
+          onSearchChange={setGlobalSearchQuery}
+          onSelectProject={(project) => setSelectedGlobalProject(project)}
           currentUser={currentUser}
           onOpenSignIn={() => setShowSignInView(true)}
           onSignOut={handleSignOut}
@@ -248,6 +385,9 @@ export function App() {
           <AppBuilderView
             onOpenCodeEnhancer={() => setIsCodeEnhancerOpen(true)}
             onOpenOnboardingModal={() => setIsOnboardingModalOpen(true)}
+            searchQuery={globalSearchQuery}
+            selectedGlobalProject={selectedGlobalProject}
+            onClearSelectedProject={() => setSelectedGlobalProject(null)}
           />
         )}
 
@@ -256,6 +396,8 @@ export function App() {
         {activeTab === "testers" && (
           <TesterDashboard
             testers={testers}
+            searchQuery={globalSearchQuery}
+            onSearchQueryChange={setGlobalSearchQuery}
             onOpenOnboarding={() => setIsOnboardingModalOpen(true)}
             onTesterUpdated={handleTesterUpdated}
             onTesterDeleted={handleTesterDeleted}
@@ -274,6 +416,8 @@ export function App() {
           <FeedbackPortal
             feedback={feedback}
             testers={testers}
+            searchQuery={globalSearchQuery}
+            onSearchQueryChange={setGlobalSearchQuery}
             onFeedbackUpdated={handleFeedbackUpdated}
             onNewFeedbackAdded={handleNewFeedbackAdded}
           />

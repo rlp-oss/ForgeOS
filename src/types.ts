@@ -664,6 +664,16 @@ export interface GitHubExportConfig {
   target_platform: "cloud_run" | "vercel" | "docker";
 }
 
-
-
-
+export interface GlobalSearchProjectItem {
+  id: string;
+  name: string;
+  description: string;
+  prompt: string;
+  source: "firestore" | "workflow" | "history" | "preset" | "active";
+  stage?: "prompt" | "consultation" | "built";
+  status?: string;
+  targetPlatform?: string;
+  ossPackages?: string[];
+  consultationPlan?: AppConsultationPlan;
+  generatedApp?: GeneratedApp;
+}

@@ -14,11 +14,15 @@ import {
   FileCode,
   ShieldCheck,
   Zap,
+  Search,
+  X,
 } from "lucide-react";
 
 interface FeedbackPortalProps {
   feedback: FeedbackItem[];
   testers: Tester[];
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onFeedbackUpdated: (updated: FeedbackItem) => void;
   onNewFeedbackAdded: (newFeedback: FeedbackItem) => void;
 }
@@ -26,9 +30,17 @@ interface FeedbackPortalProps {
 export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
   feedback,
   testers,
+  searchQuery: externalSearchQuery,
+  onSearchQueryChange,
   onFeedbackUpdated,
   onNewFeedbackAdded,
 }) => {
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
+  const searchQuery = externalSearchQuery ?? localSearchQuery;
+  const setSearchQuery = (val: string) => {
+    setLocalSearchQuery(val);
+    onSearchQueryChange?.(val);
+  };
   const [appFilter, setAppFilter] = useState<string>("All");
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
@@ -53,10 +65,20 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
   const [appliedSuccess, setAppliedSuccess] = useState<boolean>(false);
 
   const filteredFeedback = feedback.filter((item) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      item.app_name.toLowerCase().includes(q) ||
+      item.tester_name.toLowerCase().includes(q) ||
+      item.tester_email.toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q) ||
+      item.status.toLowerCase().includes(q) ||
+      item.message.toLowerCase().includes(q) ||
+      (item.admin_reply || "").toLowerCase().includes(q);
     const matchesApp = appFilter === "All" || item.app_name.toLowerCase() === appFilter.toLowerCase();
     const matchesCategory = categoryFilter === "All" || item.category === categoryFilter;
     const matchesStatus = statusFilter === "All" || item.status === statusFilter;
-    return matchesApp && matchesCategory && matchesStatus;
+    return matchesSearch && matchesApp && matchesCategory && matchesStatus;
   });
 
   const handleSendReply = async (id: string) => {
@@ -159,7 +181,29 @@ export const FeedbackPortal: React.FC<FeedbackPortalProps> = ({
 
       {/* Filter Controls Bar */}
       <div className="bg-[#0F0F12] border border-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="feedback-search-box"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter feedback by tester, app, or content..."
+              className="w-full bg-[#08080A] border border-subtle focus:border-teal-500 rounded px-8 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear feedback search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           {/* App Filter */}
           <div className="flex items-center gap-1 text-xs text-slate-400">
             <span>Filter App:</span>

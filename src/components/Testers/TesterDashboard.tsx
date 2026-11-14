@@ -24,6 +24,8 @@ import {
 
 interface TesterDashboardProps {
   testers: Tester[];
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onOpenOnboarding: () => void;
   onTesterUpdated: (updatedTester: Tester) => void;
   onTesterDeleted: (id: string) => void;
@@ -31,11 +33,19 @@ interface TesterDashboardProps {
 
 export const TesterDashboard: React.FC<TesterDashboardProps> = ({
   testers,
+  searchQuery: externalSearchQuery,
+  onSearchQueryChange,
   onOpenOnboarding,
   onTesterUpdated,
   onTesterDeleted,
 }) => {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
+  const searchQuery = externalSearchQuery ?? localSearchQuery;
+  const setSearchQuery = (value: string) => {
+    setLocalSearchQuery(value);
+    onSearchQueryChange?.(value);
+  };
+
   const [appFilter, setAppFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [selectedTesterForAccess, setSelectedTesterForAccess] = useState<Tester | null>(null);
@@ -44,10 +54,14 @@ export const TesterDashboard: React.FC<TesterDashboardProps> = ({
 
   // Filtered Testers
   const filteredTesters = testers.filter((t) => {
+    const q = searchQuery.trim().toLowerCase();
     const matchesSearch =
-      t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.omega_contributor_id.toLowerCase().includes(searchQuery.toLowerCase());
+      !q ||
+      t.name.toLowerCase().includes(q) ||
+      t.email.toLowerCase().includes(q) ||
+      t.omega_contributor_id.toLowerCase().includes(q) ||
+      (t.notes || "").toLowerCase().includes(q) ||
+      t.app_access_list.some((app) => app.toLowerCase().includes(q));
 
     const matchesApp = appFilter === "All" || t.app_access_list.includes(appFilter);
     const matchesStatus = statusFilter === "All" || t.current_subscription_status === statusFilter;
